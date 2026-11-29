@@ -50,7 +50,7 @@ router.get('/summary', authorize('admin', 'staff', 'barangay', 'mswdo_admin', 'm
       ];
     } else if (isMswdoRole(req.user.role)) {
       beneficiaryWhere[Op.or] = MSWDO_CATEGORY_FILTER[Op.or];
-    } else if (['admin', 'staff', 'barangay'].includes(req.user.role)) {
+    } else if (['barangay'].includes(req.user.role)) {
       beneficiaryWhere.category = { [Op.like]: '%4Ps%' };
     }
 
