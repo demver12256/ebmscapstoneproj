@@ -54,8 +54,8 @@ async function createLisap4PsBeneficiaries(options = {}) {
         const mobile = phone(index);
         const username = `${firstName.toLowerCase()}lisap${String(index + 1).padStart(2, '0')}`;
 
-        const beneficiaryId = `4PS-LISAP-${String(index + 1).padStart(3, '0')}`;
-        const householdId = `HH-LISAP-4PS-${String(index + 1).padStart(3, '0')}`;
+        const beneficiaryId = String(BigInt('1700003735761') + BigInt(index));
+        const householdId = beneficiaryId;
         const existing = await Beneficiary.findOne({
           where: { [Op.or]: [{ beneficiary_id_code: beneficiaryId }, { household_id_number: householdId }] },
         });
@@ -93,10 +93,10 @@ async function createLisap4PsBeneficiaries(options = {}) {
           RFID_number: null,
           contact_number: mobile,
           status: 'Approved',
-          beneficiary_id_code: `4PS-LISAP-${String(index + 1).padStart(3, '0')}`,
+          beneficiary_id_code: String(BigInt('1700003735761') + BigInt(index)),
           national_id_number: `NAT-LISAP-4PS-${String(index + 1).padStart(3, '0')}`,
           psa_birth_cert_number: `PSA-LISAP-4PS-${String(index + 1).padStart(3, '0')}`,
-          household_id_number: `HH-LISAP-4PS-${String(index + 1).padStart(3, '0')}`,
+          household_id_number: String(BigInt('1700003735761') + BigInt(index)),
           approval_date: approvalDate,
           approved_at: new Date(`${approvalDate}T10:${String((index * 13) % 60).padStart(2, '0')}:00`),
           approving_staff_id: approvingStaff ? approvingStaff.id : null,
