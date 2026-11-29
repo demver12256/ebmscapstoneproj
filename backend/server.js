@@ -372,6 +372,8 @@ connectDatabase()
     try {
       const { createLisap4PsBeneficiaries } = require('./create_lisap_4ps_beneficiaries');
       await createLisap4PsBeneficiaries({ closeConnection: false, connect: false });
+      const { updateLisapHouseholdIds } = require('./update_lisap_household_ids');
+      await updateLisapHouseholdIds({ closeConnection: false, connect: false });
     } catch (lisapErr) {
       console.warn('[BENEFICIARIES] Lisap 4Ps seed check warning:', lisapErr.message);
     }
