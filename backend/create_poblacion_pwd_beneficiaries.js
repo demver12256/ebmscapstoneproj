@@ -73,8 +73,9 @@ async function createPoblacionPwdBeneficiaries() {
         const user = await User.create({
           first_name: firstName,
           last_name: lastName,
-          email,
-          password: await bcrypt.hash('password123', 10),
+          email: null,
+          username: firstName,
+          password: await bcrypt.hash('12345', 10),
           contact_number: randomPhone(index),
           address: `${sitio}, Poblacion`,
           barangay_id: barangay.id,
