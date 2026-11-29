@@ -89,7 +89,7 @@ async function createPoblacionPwdBeneficiaries() {
           middle_name: middleInitials[index],
           sex,
           birthdate: randomDate(1985, 2003),
-          civil_status: 'Single',
+          civil_status: ['Single', 'Married', 'Separated', 'Widowed'][index % 4],
           address: `${sitio}, Poblacion`,
           barangay_id: barangay.id,
           category: 'Persons with Disabilities (PWD)',
