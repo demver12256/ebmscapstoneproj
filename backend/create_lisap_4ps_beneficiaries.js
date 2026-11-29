@@ -33,9 +33,9 @@ function phone(index) {
   return prefixes[index % prefixes.length] + suffix;
 }
 
-async function createLisap4PsBeneficiaries() {
+async function createLisap4PsBeneficiaries(options = {}) {
   try {
-    await connectDatabase();
+    if (options.connect !== false) await connectDatabase();
 
     const [barangay] = await Barangay.findOrCreate({
       where: { barangay_name: 'Lisap' },
@@ -47,11 +47,19 @@ async function createLisap4PsBeneficiaries() {
     });
 
     let index = 0;
+    let created = 0;
     for (const allocation of SITIO_COUNTS) {
       for (let i = 0; i < allocation.count; i++, index++) {
         const [firstName,lastName,middleInitial,sex,birthdate,civilStatus] = people[index];
         const mobile = phone(index);
         const username = `${firstName.toLowerCase()}lisap${String(index + 1).padStart(2, '0')}`;
+
+        const beneficiaryId = `4PS-LISAP-${String(index + 1).padStart(3, '0')}`;
+        const householdId = `HH-LISAP-4PS-${String(index + 1).padStart(3, '0')}`;
+        const existing = await Beneficiary.findOne({
+          where: { [Op.or]: [{ beneficiary_id_code: beneficiaryId }, { household_id_number: householdId }] },
+        });
+        if (existing) continue;
 
         const user = await User.create({
           first_name: firstName,
@@ -93,17 +101,22 @@ async function createLisap4PsBeneficiaries() {
           approved_at: new Date(`${approvalDate}T10:${String((index * 13) % 60).padStart(2, '0')}:00`),
           approving_staff_id: approvingStaff ? approvingStaff.id : null,
         });
+        created++;
       }
     }
 
-    console.log('Successfully created 30 4Ps beneficiaries in Lisap:');
+    console.log(`Lisap 4Ps seed complete. Created ${created} missing beneficiaries:`);
     for (const item of SITIO_COUNTS) console.log(`  ${item.sitio}: ${item.count}`);
   } catch (error) {
     console.error('Error creating Lisap 4Ps beneficiaries:', error.message);
     process.exitCode = 1;
   } finally {
-    await sequelize.close();
+    if (options.closeConnection !== false) await sequelize.close();
   }
 }
 
-createLisap4PsBeneficiaries();
+if (require.main === module) {
+  createLisap4PsBeneficiaries();
+}
+
+module.exports = { createLisap4PsBeneficiaries };

@@ -368,6 +368,13 @@ connectDatabase()
     } catch (pwdErr) {
       console.warn('[BENEFICIARIES] Poblacion PWD seed check warning:', pwdErr.message);
     }
+    // Automatically seed Lisap 4Ps beneficiaries if not yet present
+    try {
+      const { createLisap4PsBeneficiaries } = require('./create_lisap_4ps_beneficiaries');
+      await createLisap4PsBeneficiaries({ closeConnection: false, connect: false });
+    } catch (lisapErr) {
+      console.warn('[BENEFICIARIES] Lisap 4Ps seed check warning:', lisapErr.message);
+    }
     autoCompleteExpiredAnnouncements().catch((err) => console.error('[ANNOUNCEMENTS] Auto-complete failed:', err.message));
     setInterval(() => {
       autoCompleteExpiredAnnouncements().catch((err) => console.error('[ANNOUNCEMENTS] Auto-complete failed:', err.message));
