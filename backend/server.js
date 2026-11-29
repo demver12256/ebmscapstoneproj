@@ -368,6 +368,13 @@ connectDatabase()
     } catch (pwdErr) {
       console.warn('[BENEFICIARIES] Poblacion PWD seed check warning:', pwdErr.message);
     }
+    // Mark Lisap Centro/Fabunan FDS attendees present
+    try {
+      const { markLisapCentroFabunanFdsPresent } = require('./scripts/mark_lisap_centro_fabunan_fds_present');
+      await markLisapCentroFabunanFdsPresent({ closeConnection: false, connect: false });
+    } catch (lisapFdsPresentErr) {
+      console.warn('[ATTENDANCE] Lisap Centro/Fabunan FDS present warning:', lisapFdsPresentErr.message);
+    }
     // Clear all attendance and announcement recipient records for seeded dummy beneficiaries
     try {
       const { clearDummyBeneficiaryAttendance } = require('./scripts/clear_dummy_beneficiary_attendance');
