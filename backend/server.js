@@ -375,20 +375,6 @@ connectDatabase()
     } catch (lisapFdsPresentErr) {
       console.warn('[ATTENDANCE] Lisap Centro/Fabunan FDS present warning:', lisapFdsPresentErr.message);
     }
-    // Clear all attendance and announcement recipient records for seeded dummy beneficiaries
-    try {
-      const { clearDummyBeneficiaryAttendance } = require('./scripts/clear_dummy_beneficiary_attendance');
-      await clearDummyBeneficiaryAttendance({ closeConnection: false, connect: false });
-    } catch (dummyAttendanceCleanupErr) {
-      console.warn('[ATTENDANCE] Dummy beneficiary cleanup warning:', dummyAttendanceCleanupErr.message);
-    }
-    // Remove Lisap Centro/Fabunan FDS links for beneficiaries registered after the November 11 announcement
-    try {
-      const { cleanupLisapFdsRetroactiveRecords } = require('./scripts/cleanup_lisap_fds_retroactive_records');
-      await cleanupLisapFdsRetroactiveRecords({ closeConnection: false, connect: false });
-    } catch (lisapFdsCleanupErr) {
-      console.warn('[ATTENDANCE] Lisap FDS retroactive cleanup warning:', lisapFdsCleanupErr.message);
-    }
     // Remove attendance logs that are not backed by an announcement recipient record
     try {
       const { cleanupAnnouncementAttendance } = require('./scripts/cleanup_announcement_attendance');

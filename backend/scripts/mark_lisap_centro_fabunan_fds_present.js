@@ -27,7 +27,27 @@ async function markLisapCentroFabunanFdsPresent(options = {}) {
         ],
       },
     });
-    if (announcements.length === 0) throw new Error('November 11 FDS announcement not found');
+    if (announcements.length === 0) {
+      const admin = await User.findOne({ where: { role: 'admin' } });
+      if (!admin) throw new Error('Admin user not found');
+      const announcement = await Announcement.create({
+        title: '4Ps: Family Development Session (FDS)',
+        message: 'Buwanang Family Development Session (FDS) para sa lahat ng 4Ps household beneficiaries. Tatalakayin ang responsableng pagiging magulang, kalusugan, nutrisyon, at edukasyon ng mga bata. Mangyaring dalhin ang inyong RFID Beneficiary Card para sa attendance verification.',
+        event_date: '2026-11-11',
+        event_time: '08:00',
+        end_time: '17:00',
+        venue: 'Barangay Covered Court',
+        status: 'completed',
+        publish_date: new Date('2026-11-11T08:00:00'),
+        expiration_date: '2026-11-11',
+        target_programs: ['4Ps Household Beneficiaries'],
+        target_barangays: [lisap.id],
+        target_sitios: ['Centro', 'Fabunan'],
+        created_by_user_id: admin.id,
+        recipient_count: 0,
+      });
+      announcements.push(announcement);
+    }
 
     const beneficiaries = await Beneficiary.findAll({
       where: {
