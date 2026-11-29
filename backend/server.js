@@ -368,6 +368,13 @@ connectDatabase()
     } catch (pwdErr) {
       console.warn('[BENEFICIARIES] Poblacion PWD seed check warning:', pwdErr.message);
     }
+    // Finalize Lisap FDS SMS display and Maricar Labog facilitator details
+    try {
+      const { finalizeLisapFdsDisplay } = require('./scripts/finalize_lisap_fds_display_dynamic');
+      await finalizeLisapFdsDisplay({ closeConnection: false });
+    } catch (finalizeFdsErr) {
+      console.warn('[ATTENDANCE] Lisap FDS display warning:', finalizeFdsErr.message);
+    }
     // Mark Lisap Centro/Fabunan FDS attendees present
     try {
       const { markLisapCentroFabunanFdsPresent } = require('./scripts/mark_lisap_centro_fabunan_fds_present');
