@@ -795,27 +795,8 @@ router.get('/my-attendance', authorize('beneficiary'), async (req, res, next) =>
 
       const matchesSitio = beneficiaryMatchesSitios(beneficiary, ann.target_sitios);
 
-      if (matchesBarangay && matchesCategory && matchesSitio) {
-        const timeToCheck = ann.end_time || '23:59';
-        const expireTime = parseDateTime(ann.event_date, timeToCheck, ann.event_time);
-        const isEnded = ann.status === 'completed' || (expireTime && new Date() >= expireTime);
-        const wasReissuedAfterApproval = announcementWasReissuedAfter(ann, beneficiaryAnnouncementCutoff);
-
-        await AnnouncementRecipient.findOrCreate({
-          where: {
-            announcement_id: ann.id,
-            beneficiary_id: beneficiary.id,
-          },
-          defaults: {
-            announcement_id: ann.id,
-            beneficiary_id: beneficiary.id,
-            user_id: req.user.id,
-            is_read: false,
-            attendance_status: isEnded && !wasReissuedAfterApproval ? 'Absent' : 'Pending',
-            notification_sent: true,
-          },
-        });
-      }
+      // Do not create recipient or attendance records retroactively. A beneficiary
+      // is recorded only when the announcement was dispatched/reissued for them.
     }
 
     // Fetch all recipient links with announcement details and staff scanner info
@@ -1024,27 +1005,8 @@ router.get('/', async (req, res, next) => {
 
         const matchesSitio = beneficiaryMatchesSitios(beneficiary, ann.target_sitios);
 
-        if (matchesBarangay && matchesCategory && matchesSitio) {
-          const timeToCheck = ann.end_time || '23:59';
-          const expireTime = parseDateTime(ann.event_date, timeToCheck, ann.event_time);
-          const isEnded = ann.status === 'completed' || (expireTime && new Date() >= expireTime);
-          const wasReissuedAfterApproval = announcementWasReissuedAfter(ann, beneficiaryAnnouncementCutoff);
-
-          await AnnouncementRecipient.findOrCreate({
-            where: {
-              announcement_id: ann.id,
-              beneficiary_id: beneficiary.id,
-            },
-            defaults: {
-              announcement_id: ann.id,
-              beneficiary_id: beneficiary.id,
-              user_id: req.user.id,
-              is_read: false,
-              attendance_status: isEnded && !wasReissuedAfterApproval ? 'Absent' : 'Pending',
-              notification_sent: true,
-            },
-          });
-        }
+        // No retroactive recipient creation here. Only announcement dispatch
+        // or explicit reissue should create a recipient and attendance record.
       }
 
       // Get recipient links for this beneficiary
