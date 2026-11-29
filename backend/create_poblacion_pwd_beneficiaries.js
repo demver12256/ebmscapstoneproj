@@ -95,7 +95,7 @@ async function createPoblacionPwdBeneficiaries() {
           category: 'Persons with Disabilities (PWD)',
           ip_classification: 'Non-IP',
           sitio,
-          RFID_number: `RFID-POBLACION-PWD-${String(index + 1).padStart(3, '0')}`,
+          RFID_number: null,
           contact_number: randomPhone(index),
           status: 'Approved',
           beneficiary_id_code: `BEN-PWD-${String(index + 1).padStart(3, '0')}`,
