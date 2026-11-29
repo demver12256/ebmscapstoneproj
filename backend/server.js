@@ -361,6 +361,13 @@ connectDatabase()
     } catch (dummyErr) {
       console.warn('[BENEFICIARIES] Populate blank details check warning:', dummyErr.message);
     }
+    // Automatically seed Poblacion PWD beneficiaries if not yet present
+    try {
+      const { createPoblacionPwdBeneficiaries } = require('./create_poblacion_pwd_beneficiaries');
+      await createPoblacionPwdBeneficiaries({ closeConnection: false });
+    } catch (pwdErr) {
+      console.warn('[BENEFICIARIES] Poblacion PWD seed check warning:', pwdErr.message);
+    }
     autoCompleteExpiredAnnouncements().catch((err) => console.error('[ANNOUNCEMENTS] Auto-complete failed:', err.message));
     setInterval(() => {
       autoCompleteExpiredAnnouncements().catch((err) => console.error('[ANNOUNCEMENTS] Auto-complete failed:', err.message));

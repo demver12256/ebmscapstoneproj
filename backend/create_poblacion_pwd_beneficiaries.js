@@ -42,9 +42,11 @@ function shuffledApprovalDate(index) {
   return `2026-11-${String(day).padStart(2, '0')}`;
 }
 
-async function createPoblacionPwdBeneficiaries() {
+async function createPoblacionPwdBeneficiaries({ closeConnection = false } = {}) {
   try {
-    await connectDatabase();
+    if (closeConnection) {
+      await connectDatabase();
+    }
 
     const [barangay] = await Barangay.findOrCreate({
       where: { barangay_name: 'Poblacion' },
@@ -65,16 +67,27 @@ async function createPoblacionPwdBeneficiaries() {
 
       for (let i = 0; i < 5; i++) {
         const index = sitioIndex * 5 + i;
+        const code = `BEN-PWD-${String(index + 1).padStart(3, '0')}`;
+        const existingBen = await Beneficiary.findOne({ where: { beneficiary_id_code: code } });
+        if (existingBen) {
+          continue;
+        }
+
         const sex = index % 2 === 0 ? 'Male' : 'Female';
         const firstName = firstNames[index];
         const lastName = lastNames[index];
-        const email = `pwd.poblacion.${String(index + 1).padStart(2, '0')}@example.com`;
+
+        let usernameToUse = firstName;
+        const existingUser = await User.findOne({ where: { username: usernameToUse } });
+        if (existingUser) {
+          usernameToUse = `${firstName.toLowerCase()}_pwd_${String(index + 1).padStart(2, '0')}`;
+        }
 
         const user = await User.create({
           first_name: firstName,
           last_name: lastName,
           email: null,
-          username: firstName,
+          username: usernameToUse,
           password: await bcrypt.hash('12345', 10),
           contact_number: randomPhone(index),
           address: `${sitio}, Poblacion`,
@@ -99,7 +112,7 @@ async function createPoblacionPwdBeneficiaries() {
           RFID_number: null,
           contact_number: randomPhone(index),
           status: 'Approved',
-          beneficiary_id_code: `BEN-PWD-${String(index + 1).padStart(3, '0')}`,
+          beneficiary_id_code: code,
           national_id_number: `NAT-POBLACION-PWD-${String(index + 1).padStart(3, '0')}`,
           psa_birth_cert_number: `PSA-POBLACION-PWD-${String(index + 1).padStart(3, '0')}`,
           approval_date: shuffledApprovalDate(index),
@@ -111,16 +124,25 @@ async function createPoblacionPwdBeneficiaries() {
       }
     }
 
-    console.log(`Successfully created ${created} PWD beneficiaries in Poblacion:`);
-    for (const sitio of SITIOS) {
-      console.log(`  ${sitio}: 5`);
+    if (created > 0) {
+      console.log(`Successfully created ${created} PWD beneficiaries in Poblacion.`);
     }
+    return { created };
   } catch (error) {
     console.error('Error creating Poblacion PWD beneficiaries:', error.message);
-    process.exitCode = 1;
+    if (closeConnection) {
+      process.exitCode = 1;
+    }
+    throw error;
   } finally {
-    await sequelize.close();
+    if (closeConnection) {
+      await sequelize.close();
+    }
   }
 }
 
-createPoblacionPwdBeneficiaries();
+module.exports = { createPoblacionPwdBeneficiaries };
+
+if (require.main === module) {
+  createPoblacionPwdBeneficiaries({ closeConnection: true });
+}
