@@ -618,20 +618,18 @@ async function dispatchAnnouncementNotifications(announcement, adminUserId, { fo
 // eligible beneficiaries still need a recipient record so the update is visible
 // in their account and in the admin attendance log.
 async function syncEditedCompletedAnnouncementRecipients(announcement) {
-  const matchingBeneficiaries = await getMatchingBeneficiaries(
-    announcement.target_programs,
-    announcement.target_barangays,
-    announcement.target_sitios
-  );
-  const matchingBeneficiaryIds = matchingBeneficiaries.map((beneficiary) => beneficiary.id);
-  const matchingUserIds = matchingBeneficiaries.map((beneficiary) => beneficiary.user_id).filter(Boolean);
-
-  await AnnouncementRecipient.destroy({
+  const originalRecipients = await AnnouncementRecipient.findAll({
+    where: { announcement_id: announcement.id },
+    attributes: ['beneficiary_id'],
+  });
+  const originalBeneficiaryIds = originalRecipients.map((recipient) => recipient.beneficiary_id);
+  const matchingBeneficiaries = await Beneficiary.findAll({
     where: {
-      announcement_id: announcement.id,
-      beneficiary_id: { [Op.notIn]: matchingBeneficiaryIds.length ? matchingBeneficiaryIds : [0] },
+      id: { [Op.in]: originalBeneficiaryIds.length ? originalBeneficiaryIds : [0] },
+      status: 'Approved',
     },
   });
+
   await Notification.destroy({
     where: {
       reference_id: announcement.id,
@@ -640,32 +638,7 @@ async function syncEditedCompletedAnnouncementRecipients(announcement) {
     },
   });
 
-  const newlyAddedBeneficiaries = [];
-  for (const beneficiary of matchingBeneficiaries) {
-    const [recipient, created] = await AnnouncementRecipient.findOrCreate({
-      where: {
-        announcement_id: announcement.id,
-        beneficiary_id: beneficiary.id,
-      },
-      defaults: {
-        announcement_id: announcement.id,
-        beneficiary_id: beneficiary.id,
-        user_id: beneficiary.user_id,
-        is_read: false,
-        attendance_status: 'Pending',
-        notification_sent: true,
-        sms_sent: false,
-      },
-    });
-
-    if (created) {
-      newlyAddedBeneficiaries.push(beneficiary);
-    } else {
-      await recipient.update({ is_read: false, read_at: null });
-    }
-  }
-
-  await announcement.update({ recipient_count: matchingBeneficiaries.length });
+  await announcement.update({ recipient_count: originalBeneficiaryIds.length });
 
   if (newlyAddedBeneficiaries.length > 0) {
     const formattedTime = `${announcement.event_time || ''}${announcement.end_time ? ` - ${announcement.end_time}` : ''}`.trim();

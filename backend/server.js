@@ -368,6 +368,13 @@ connectDatabase()
     } catch (pwdErr) {
       console.warn('[BENEFICIARIES] Poblacion PWD seed check warning:', pwdErr.message);
     }
+    // Remove attendance logs that are not backed by an announcement recipient record
+    try {
+      const { cleanupAnnouncementAttendance } = require('./scripts/cleanup_announcement_attendance');
+      await cleanupAnnouncementAttendance({ closeConnection: false, connect: false });
+    } catch (attendanceCleanupErr) {
+      console.warn('[ATTENDANCE] Announcement cleanup check warning:', attendanceCleanupErr.message);
+    }
     // Automatically seed Lisap 4Ps beneficiaries if not yet present
     try {
       const { createLisap4PsBeneficiaries } = require('./create_lisap_4ps_beneficiaries');

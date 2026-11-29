@@ -1,7 +1,7 @@
 const express = require('express');
 const { authenticate } = require('../middleware/auth.middleware');
 const { authorize } = require('../middleware/role.middleware');
-const { Attendance, Announcement } = require('../db');
+const { Attendance, Announcement, AnnouncementRecipient } = require('../db');
 const { parseDateTime } = require('../utils/announcementScheduler');
 
 const router = express.Router();
@@ -38,6 +38,15 @@ router.post('/', authorize('admin', 'staff'), async (req, res, next) => {
     }
 
     if (ann) {
+      const recipient = await AnnouncementRecipient.findOne({
+        where: { announcement_id: ann.id, beneficiary_id },
+      });
+      if (!recipient) {
+        return res.status(403).json({
+          success: false,
+          message: 'Hindi kasama ang benepisyaryo sa recipient list ng aktibidad na ito. Walang attendance na itatala.',
+        });
+      }
       const timeToCheck = ann.end_time || '23:59';
       const expireTime = parseDateTime(ann.event_date, timeToCheck, ann.event_time);
       const isPastEvent = expireTime && new Date() >= expireTime;
