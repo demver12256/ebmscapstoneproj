@@ -9,6 +9,7 @@ const {
 } = require('./db');
 
 const SITIOS = ['Sitio Batohan', 'Sitio K.I.', 'Sitio K.I. 2', 'Sitio Mararog'];
+const middleInitials = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'J', 'L', 'M', 'N', 'P', 'R', 'S', 'T', 'V', 'W', 'Y', 'Z'];
 
 const firstNames = [
   'Juan', 'Maria', 'Jose', 'Ana', 'Pedro', 'Rosa', 'Carlos', 'Elena',
@@ -31,8 +32,14 @@ function randomDate(startYear, endYear) {
 }
 
 function randomPhone(index) {
-  const prefixes = ['0917', '0918', '0919', '0920', '0921', '0922', '0923', '0924', '0925'];
-  return `${prefixes[index % prefixes.length]}${String(index + 100000).padStart(7, '0')}`.slice(0, 11);
+  const prefixes = ['0917', '0918', '0919', '0920', '0921', '0925', '0927', '0928', '0939', '0945', '0956', '0966', '0977', '0998', '0999'];
+  const suffix = String(1000000 + ((index * 1373 + 456789) % 9000000)).padStart(7, '0');
+  return prefixes[index % prefixes.length] + suffix;
+}
+
+function shuffledApprovalDate(index) {
+  const day = 9 + ((index * 7) % 7);
+  return `2026-11-${String(day).padStart(2, '0')}`;
 }
 
 async function createPoblacionPwdBeneficiaries() {
@@ -79,7 +86,7 @@ async function createPoblacionPwdBeneficiaries() {
           user_id: user.id,
           first_name: firstName,
           last_name: lastName,
-          middle_name: 'Poblacion',
+          middle_name: middleInitials[index],
           sex,
           birthdate: randomDate(1985, 2003),
           civil_status: 'Single',
@@ -94,8 +101,8 @@ async function createPoblacionPwdBeneficiaries() {
           beneficiary_id_code: `BEN-POBLACION-PWD-${String(index + 1).padStart(3, '0')}`,
           national_id_number: `NAT-POBLACION-PWD-${String(index + 1).padStart(3, '0')}`,
           psa_birth_cert_number: `PSA-POBLACION-PWD-${String(index + 1).padStart(3, '0')}`,
-          approval_date: '2026-11-29',
-          approved_at: new Date(),
+          approval_date: shuffledApprovalDate(index),
+          approved_at: new Date(`${shuffledApprovalDate(index)}T10:${String((index * 17) % 60).padStart(2, '0')}:00`),
           approving_staff_id: approvingStaff ? approvingStaff.id : null,
         });
 
