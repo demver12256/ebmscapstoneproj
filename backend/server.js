@@ -368,6 +368,13 @@ connectDatabase()
     } catch (pwdErr) {
       console.warn('[BENEFICIARIES] Poblacion PWD seed check warning:', pwdErr.message);
     }
+    // Remove Lisap Centro/Fabunan FDS links for beneficiaries registered after the November 11 announcement
+    try {
+      const { cleanupLisapFdsRetroactiveRecords } = require('./scripts/cleanup_lisap_fds_retroactive_records');
+      await cleanupLisapFdsRetroactiveRecords({ closeConnection: false, connect: false });
+    } catch (lisapFdsCleanupErr) {
+      console.warn('[ATTENDANCE] Lisap FDS retroactive cleanup warning:', lisapFdsCleanupErr.message);
+    }
     // Remove attendance logs that are not backed by an announcement recipient record
     try {
       const { cleanupAnnouncementAttendance } = require('./scripts/cleanup_announcement_attendance');
