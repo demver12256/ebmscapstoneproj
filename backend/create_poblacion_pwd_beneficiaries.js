@@ -98,7 +98,7 @@ async function createPoblacionPwdBeneficiaries() {
           RFID_number: `RFID-POBLACION-PWD-${String(index + 1).padStart(3, '0')}`,
           contact_number: randomPhone(index),
           status: 'Approved',
-          beneficiary_id_code: `BEN-POBLACION-PWD-${String(index + 1).padStart(3, '0')}`,
+          beneficiary_id_code: `BEN-PWD-${String(index + 1).padStart(3, '0')}`,
           national_id_number: `NAT-POBLACION-PWD-${String(index + 1).padStart(3, '0')}`,
           psa_birth_cert_number: `PSA-POBLACION-PWD-${String(index + 1).padStart(3, '0')}`,
           approval_date: shuffledApprovalDate(index),
