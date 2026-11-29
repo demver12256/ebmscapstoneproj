@@ -24,24 +24,6 @@ const NON_CASH_PROGRAMS = [
     type: 'Service',
   },
   {
-    name: 'PWD ID Registration and Benefit Card Issuance',
-    keywords: [
-      'pwd id',
-      'benefit card',
-      'purchase booklet',
-      'id registration',
-      'id issuance',
-      'id renewal',
-      'pdao / pwd id',
-      'purchase booklet issuance'
-    ],
-    target: 'Persons with Disabilities (PWD)',
-    assistance_type: 'Libreng PWD ID card issuance, digitized benefit card, at grocery/medicine purchase booklets (20% discount & VAT exemption)',
-    default_item: 'Official PWD ID Card & Purchase Booklet',
-    badge: '🪪 ID at Discount Booklet',
-    type: 'Service',
-  },
-  {
     name: 'Assistive Devices / Disability Support',
     keywords: [
       'assistive devices',

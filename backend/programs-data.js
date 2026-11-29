@@ -236,12 +236,6 @@ const programsData = [
   },
   {
     category: 'Persons with Disabilities (PWD)',
-    name: 'PWD ID Registration and Benefit Card Issuance',
-    description: 'Official municipal registration and ID issuance for statutory 20% discounts, VAT exemption, and government social protection.',
-    type: 'Administrative',
-  },
-  {
-    category: 'Persons with Disabilities (PWD)',
     name: 'Assistive Mobility Devices Distribution (Wheelchairs, Crutches, White Canes)',
     description: 'Distribution of mobility and sensory assistive devices including wheelchairs, crutches, white canes, and hearing aids.',
     type: 'Medical Support',
