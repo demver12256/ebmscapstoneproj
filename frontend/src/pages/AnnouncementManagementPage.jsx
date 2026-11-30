@@ -1400,19 +1400,7 @@ export default function AnnouncementManagementPage() {
                                 <span>+ MSWDO</span>
                               </span>
                             )}
-                            {ann.notify_senior && (
-                              <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md">
-                                <BellRing className="w-2.5 h-2.5 text-blue-600" />
-                                <span>+ OSCA / Senior</span>
-                              </span>
-                            )}
-                            {ann.notify_pwd && (
-                              <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md">
-                                <BellRing className="w-2.5 h-2.5 text-amber-600" />
-                                <span>+ PDAO / PWD</span>
-                              </span>
-                            )}
-                            {!ann.notify_mswdo && !ann.notify_senior && !ann.notify_pwd && (
+                            {!ann.notify_mswdo && (
                               <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-500 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-md">
                                 Direct Only (Barangay & Beneficiary)
                               </span>
@@ -2478,7 +2466,7 @@ export default function AnnouncementManagementPage() {
                       <span>Notification Scope & Inter-Office Coordination</span>
                     </label>
                     {(() => {
-                      const selectedCount = (formData.notify_mswdo ? 1 : 0) + (formData.notify_senior ? 1 : 0) + (formData.notify_pwd ? 1 : 0);
+                      const selectedCount = formData.notify_mswdo ? 1 : 0;
                       return (
                         <span className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full border shadow-xs ${
                           selectedCount > 0 
@@ -2524,59 +2512,6 @@ export default function AnnouncementManagementPage() {
                       </button>
                     )}
 
-                    {/* Option: Notify Senior Citizen Admin (OSCA) */}
-                    <button
-                      type="button"
-                      onClick={() => setFormData((prev) => ({ ...prev, notify_senior: !prev.notify_senior }))}
-                      className={`flex items-start gap-3 p-3 rounded-2xl border-2 text-left transition select-none cursor-pointer ${
-                        formData.notify_senior
-                          ? 'bg-white border-blue-600 shadow-md ring-2 ring-blue-500/20'
-                          : 'bg-white/70 border-slate-200 hover:border-slate-300 text-slate-600'
-                      }`}
-                    >
-                      <div className="mt-0.5 shrink-0">
-                        <div className={`w-4 h-4 rounded-md border flex items-center justify-center transition-colors ${
-                          formData.notify_senior ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300 bg-white'
-                        }`}>
-                          {formData.notify_senior && <Check className="w-3 h-3 stroke-[3]" />}
-                        </div>
-                      </div>
-                      <div className="space-y-0.5 min-w-0">
-                        <div className="text-xs font-black text-slate-900 flex items-center gap-1.5 flex-wrap">
-                          <span>👴 Senior Admin (OSCA)</span>
-                        </div>
-                        <p className="text-[10px] text-slate-500 leading-tight">
-                          Magpadala ng opisyal na abiso sa Office of Senior Citizens Affairs.
-                        </p>
-                      </div>
-                    </button>
-
-                    {/* Option: Notify PWD Admin (PDAO) */}
-                    <button
-                      type="button"
-                      onClick={() => setFormData((prev) => ({ ...prev, notify_pwd: !prev.notify_pwd }))}
-                      className={`flex items-start gap-3 p-3 rounded-2xl border-2 text-left transition select-none cursor-pointer ${
-                        formData.notify_pwd
-                          ? 'bg-white border-amber-600 shadow-md ring-2 ring-amber-500/20'
-                          : 'bg-white/70 border-slate-200 hover:border-slate-300 text-slate-600'
-                      }`}
-                    >
-                      <div className="mt-0.5 shrink-0">
-                        <div className={`w-4 h-4 rounded-md border flex items-center justify-center transition-colors ${
-                          formData.notify_pwd ? 'border-amber-600 bg-amber-600 text-white' : 'border-slate-300 bg-white'
-                        }`}>
-                          {formData.notify_pwd && <Check className="w-3 h-3 stroke-[3]" />}
-                        </div>
-                      </div>
-                      <div className="space-y-0.5 min-w-0">
-                        <div className="text-xs font-black text-slate-900 flex items-center gap-1.5 flex-wrap">
-                          <span>♿ PWD Admin (PDAO)</span>
-                        </div>
-                        <p className="text-[10px] text-slate-500 leading-tight">
-                          Magpadala ng opisyal na abiso sa Persons with Disability Affairs Office.
-                        </p>
-                      </div>
-                    </button>
                   </div>
                 </div>
               )}
@@ -2648,8 +2583,6 @@ export default function AnnouncementManagementPage() {
                             ? (() => {
                                 const extraNames = [];
                                 if (formData.notify_mswdo) extraNames.push('MSWDO');
-                                if (formData.notify_senior) extraNames.push('Senior');
-                                if (formData.notify_pwd) extraNames.push('PWD');
                                 return extraNames.length > 0
                                   ? `Publish & Notify (+ ${extraNames.join(', ')})`
                                   : 'Publish & Notify Direct';
@@ -2710,17 +2643,7 @@ export default function AnnouncementManagementPage() {
                       + MSWDO Admin Notified
                     </span>
                   )}
-                  {selectedAnnouncementStats.notify_senior && (
-                    <span className="px-2 py-0.5 rounded text-[10px] font-extrabold bg-blue-50 text-blue-700 border border-blue-200">
-                      + Senior Admin (OSCA) Notified
-                    </span>
-                  )}
-                  {selectedAnnouncementStats.notify_pwd && (
-                    <span className="px-2 py-0.5 rounded text-[10px] font-extrabold bg-amber-50 text-amber-700 border border-amber-200">
-                      + PWD Admin (PDAO) Notified
-                    </span>
-                  )}
-                  {!selectedAnnouncementStats.notify_mswdo && !selectedAnnouncementStats.notify_senior && !selectedAnnouncementStats.notify_pwd && (
+                  {!selectedAnnouncementStats.notify_mswdo && (
                     <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
                       Direct Lamang (Walang ibang tanggapan)
                     </span>
