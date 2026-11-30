@@ -759,7 +759,7 @@ export default function GlobalSearch() {
               <span><kbd className="px-1.5 py-0.5 bg-white border border-slate-200 rounded font-mono">↵</kbd> select</span>
               <span><kbd className="px-1.5 py-0.5 bg-white border border-slate-200 rounded font-mono">esc</kbd> close</span>
             </span>
-            <span className="font-semibold text-slate-500">BeniAid Search</span>
+            <span className="font-semibold text-slate-500">BeneAid Search</span>
           </div>
         </div>
       )}

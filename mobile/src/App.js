@@ -346,8 +346,8 @@ const App = () => {
       if (state.knownIds.has(key)) continue;
 
       state.knownIds.add(key);
-      const title = item.title || 'BeniAid';
-      const body = item.message || item.description || 'May bago kang abiso sa BeniAid.';
+      const title = item.title || 'BeneAid';
+      const body = item.message || item.description || 'May bago kang abiso sa BeneAid.';
       try {
         const displayed = await showDeviceNotification(key, title, body);
         if (displayed) state.deliveredIds.add(key);
@@ -1311,7 +1311,7 @@ const App = () => {
             </View>
           </View> : null}
 
-          {/* BeniAid AI Assistant Banner */}
+          {/* BeneAid AI Assistant Banner */}
           <TouchableOpacity
             style={styles.botBanner}
             onPress={() => handleNavSelect('botAssistant')}
@@ -1322,7 +1322,7 @@ const App = () => {
                 <Text style={{ fontSize: 22 }}>🤖</Text>
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.botBannerTitle}>BeniAid AI Assistant</Text>
+                <Text style={styles.botBannerTitle}>BeneAid AI Assistant</Text>
                 <Text style={styles.botBannerSub} numberOfLines={1}>Magtanong ukol sa QR, requirements, at schedule ›</Text>
               </View>
             </View>

@@ -11,7 +11,7 @@ import {
   Smartphone, Radio, Eye, EyeOff, Download,
   AlertCircle, ChevronDown, RefreshCw, X, Mail
 } from 'lucide-react';
-import BeniAidBot from '../components/BeniAidBot';
+import BeneAidBot from '../components/BeneAidBot';
 
 const MOBILE_APK_VERSION = '1.5.0-20261018';
 
@@ -195,7 +195,7 @@ const GoogleSignInButton = ({ onSuccess, onError, onDownloadApk, onUseEmailPassw
                     onClick={onDownloadApk}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0038A8] text-white text-[11px] font-bold rounded-lg hover:bg-[#002D87] transition shadow-xs"
                   >
-                    <Download className="w-3.5 h-3.5" /> I-download ang BeniAid APK
+                    <Download className="w-3.5 h-3.5" /> I-download ang BeneAid APK
                   </button>
                 )}
                 <button
@@ -235,10 +235,10 @@ const GoogleSignInButton = ({ onSuccess, onError, onDownloadApk, onUseEmailPassw
             <div className="space-y-3 text-xs text-slate-600">
               <div className="p-3 bg-blue-50/70 rounded-xl border border-blue-100">
                 <p className="font-bold text-[#00338D] text-xs flex items-center gap-1.5">
-                  <Download className="w-4 h-4" /> Solusyon 1 (Inirerekomenda): BeniAid Mobile App
+                  <Download className="w-4 h-4" /> Solusyon 1 (Inirerekomenda): BeneAid Mobile App
                 </p>
                 <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
-                  I-download ang official BeniAid Android app. Sa mobile app, suportado ang Android Google Play Services at may digital QR pass!
+                  I-download ang official BeneAid Android app. Sa mobile app, suportado ang Android Google Play Services at may digital QR pass!
                 </p>
                 {onDownloadApk && (
                   <button
@@ -249,7 +249,7 @@ const GoogleSignInButton = ({ onSuccess, onError, onDownloadApk, onUseEmailPassw
                     }}
                     className="mt-2.5 w-full py-2 bg-[#00338D] hover:bg-[#002566] text-white font-bold rounded-lg transition text-center shadow-xs text-xs flex items-center justify-center gap-1.5"
                   >
-                    <Download className="w-4 h-4" /> I-download ang BeniAid APK
+                    <Download className="w-4 h-4" /> I-download ang BeneAid APK
                   </button>
                 )}
               </div>
@@ -516,8 +516,8 @@ export default function LandingPage() {
   const handleInstallApp = () => {
     const downloadLink = document.createElement('a');
     // Cache-bust the APK so the landing page never serves a stale browser/CDN copy.
-    downloadLink.href = `/downloads/BeniAid.apk?v=${encodeURIComponent(MOBILE_APK_VERSION)}`;
-    downloadLink.download = 'BeniAid.apk';
+    downloadLink.href = `/downloads/BeneAid.apk?v=${encodeURIComponent(MOBILE_APK_VERSION)}`;
+    downloadLink.download = 'BeneAid.apk';
     document.body.appendChild(downloadLink);
     downloadLink.click();
     downloadLink.remove();
@@ -887,12 +887,12 @@ export default function LandingPage() {
           <div className="flex items-center gap-3.5 cursor-pointer" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
             <img
               src="/beniaid-logo.png"
-              alt="BeniAid logo"
+              alt="BeneAid logo"
               className="h-11 w-11 rounded-full bg-white object-contain shadow-sm"
             />
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-xl font-bold tracking-tight text-slate-900">BeniAid</span>
+                <span className="text-xl font-bold tracking-tight text-slate-900">BeneAid</span>
                 <span className="text-xs font-bold uppercase px-2 py-0.5 rounded bg-blue-50 text-[#00338D] border border-blue-100">Bongabong</span>
               </div>
               <p className="text-xs text-slate-500 font-medium">Beneficiary Management Portal</p>
@@ -916,7 +916,7 @@ export default function LandingPage() {
               type="button"
               onClick={handleInstallApp}
               className="hidden sm:inline-flex items-center gap-2 rounded-xl border border-[#00338D] px-4 py-2.5 text-sm font-semibold text-[#00338D] transition hover:bg-blue-50"
-              aria-label="Download BeniAid APK"
+              aria-label="Download BeneAid APK"
             >
               <Download className="h-4 w-4" />
               Android App
@@ -996,7 +996,7 @@ export default function LandingPage() {
                 </button>
               </div>
               <p className="text-xs text-slate-500 font-medium">
-                BeniAid for Android · Version 1.2 · Updated October 11, 2026
+                BeneAid for Android · Version 1.2 · Updated October 11, 2026
               </p>
 
               {/* Metrics Row */}
@@ -1489,11 +1489,11 @@ export default function LandingPage() {
           <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-8">
             <div className="space-y-2.5 md:col-span-2">
               <div className="flex items-center gap-2.5 text-[#00338D] font-bold text-lg">
-                <img src="/beniaid-logo.png" alt="BeniAid logo" className="w-7 h-7 rounded-full bg-white object-contain" />
-                BeniAid
+                <img src="/beniaid-logo.png" alt="BeneAid logo" className="w-7 h-7 rounded-full bg-white object-contain" />
+                BeneAid
               </div>
               <p className="text-xs sm:text-sm text-slate-500 max-w-md leading-relaxed">
-                Department of Social Welfare and Development — BeniAid Beneficiary Management System for Bongabong, Oriental Mindoro.
+                Department of Social Welfare and Development — BeneAid Beneficiary Management System for Bongabong, Oriental Mindoro.
               </p>
               <p className="text-xs text-slate-400">
                 Municipal Social Welfare and Development Office (MSWDO), Municipal Hall, Bongabong.
@@ -1527,7 +1527,7 @@ export default function LandingPage() {
           </div>
 
           <div className="pt-6 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400">
-                <p>© 2026 Republic of the Philippines — BeniAid. All rights reserved.</p>
+                <p>© 2026 Republic of the Philippines — BeneAid. All rights reserved.</p>
             <div className="flex items-center gap-4">
               <span>Bongabong, Oriental Mindoro</span>
               <span>•</span>
@@ -1561,9 +1561,9 @@ export default function LandingPage() {
 
             {/* Modal Header */}
             <div className="text-center mb-6">
-              <img src="/beniaid-logo.png" alt="BeniAid logo" className="mx-auto mb-3 h-16 w-16 rounded-full bg-white object-contain border border-blue-100 shadow-sm" />
+              <img src="/beniaid-logo.png" alt="BeneAid logo" className="mx-auto mb-3 h-16 w-16 rounded-full bg-white object-contain border border-blue-100 shadow-sm" />
               <h2 className="text-2xl font-bold text-slate-900 tracking-tight">
-                {showLoginModal ? 'Sign in to BeniAid' : 'Create Beneficiary Account'}
+                {showLoginModal ? 'Sign in to BeneAid' : 'Create Beneficiary Account'}
               </h2>
               <p className="text-xs text-slate-500 mt-1">
                 {showLoginModal
@@ -2200,8 +2200,8 @@ export default function LandingPage() {
         </div>
       )}
 
-      {/* Floating BeniAid AI Assistant */}
-      <BeniAidBot />
+      {/* Floating BeneAid AI Assistant */}
+      <BeneAidBot />
     </div>
   );
 }

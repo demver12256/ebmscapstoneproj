@@ -1412,7 +1412,7 @@ export default function MyBenefitsPage() {
             {/* Modal Footer */}
             <div className="p-4 border-t border-slate-100 bg-slate-50 flex items-center justify-between">
               <span className="text-[11px] text-slate-400">
-                BeniAid • Social Welfare Assistance Monitoring
+                BeneAid • Social Welfare Assistance Monitoring
               </span>
               <div className="flex items-center gap-2">
                 <button

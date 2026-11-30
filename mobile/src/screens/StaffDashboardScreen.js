@@ -620,7 +620,7 @@ export default function StaffDashboardScreen({
 
         <View style={styles.topBarTitleWrap}>
           <Text style={[styles.topBarTitle, darkMode && styles.darkTopBarTitle]}>
-            BeniAid
+            BeneAid
           </Text>
           <Text style={[styles.topBarSubtitle, darkMode && styles.darkTopBarSubtitle]}>
             STAFF DASHBOARD
@@ -1212,14 +1212,14 @@ export default function StaffDashboardScreen({
               <Text style={[styles.opDesc, darkMode && styles.darkSubtext]}>Mensahe sa Residente</Text>
             </TouchableOpacity>
 
-            {/* 12. BeniAid AI Bot */}
+            {/* 12. BeneAid AI Bot */}
             <TouchableOpacity
               style={[styles.opBtn, darkMode && styles.darkOpBtn]}
               activeOpacity={0.75}
               onPress={() => onNavigate && onNavigate('botAssistant')}
             >
               <Text style={styles.opIcon}>🤖</Text>
-              <Text style={[styles.opTitle, darkMode && styles.darkTitle]}>BeniAid Bot</Text>
+              <Text style={[styles.opTitle, darkMode && styles.darkTitle]}>BeneAid Bot</Text>
               <Text style={[styles.opDesc, darkMode && styles.darkSubtext]}>AI Staff Assistant</Text>
             </TouchableOpacity>
 

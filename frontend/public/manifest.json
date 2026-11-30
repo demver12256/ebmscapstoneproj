@@ -1,7 +1,7 @@
 {
-  "short_name": "BeniAid",
-  "name": "BeniAid - Beneficiary Management Portal",
-  "description": "BeniAid social welfare and beneficiary management application for Bongabong.",
+  "short_name": "BeneAid",
+  "name": "BeneAid - Beneficiary Management Portal",
+  "description": "BeneAid social welfare and beneficiary management application for Bongabong.",
   "icons": [
     {
       "src": "favicon.ico",

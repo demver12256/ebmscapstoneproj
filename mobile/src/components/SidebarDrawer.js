@@ -185,7 +185,7 @@ const SidebarDrawer = ({
   const beneficiaryNavItems = [
     ...(user?.role === 'beneficiary' ? [{ key: 'profile', label: 'My Profile', icon: '👤' }] : []),
     { key: 'dashboard', label: 'Dashboard', icon: '🏠' },
-    { key: 'botAssistant', label: 'BeniAid AI Bot', icon: '🤖' },
+    { key: 'botAssistant', label: 'BeneAid AI Bot', icon: '🤖' },
     { key: 'attendance', label: 'My Attendance', icon: '📅' },
     { key: 'assistance', label: 'My Assistance', icon: '🤲' },
     { key: 'interventions', label: 'My Interventions', icon: '♥' },
@@ -212,7 +212,7 @@ const SidebarDrawer = ({
                 <View style={styles.brandRow}>
                   <DswdShieldIcon />
                   <View style={styles.brandTextWrap}>
-                    <Text style={styles.brandTitle}>BeniAid</Text>
+                    <Text style={styles.brandTitle}>BeneAid</Text>
                     <Text style={styles.brandSubtitle}>BENEFICIARY SYSTEM</Text>
                   </View>
                 </View>
@@ -267,7 +267,7 @@ const SidebarDrawer = ({
                   >
                     <Text style={[styles.navIcon, currentRoute === 'botAssistant' && styles.navIconActive]}>🤖</Text>
                     <Text style={[styles.navLabel, darkMode && styles.darkNavLabel, currentRoute === 'botAssistant' && styles.navLabelActive]}>
-                      BeniAid AI Bot
+                      BeneAid AI Bot
                     </Text>
                   </TouchableOpacity>
                 )}

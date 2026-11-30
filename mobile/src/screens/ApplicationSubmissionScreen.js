@@ -296,7 +296,7 @@ export default function ApplicationSubmissionScreen({ profile, onProfileUpdated,
       <StatusBar barStyle="light-content" backgroundColor="#0f172a" />
       <View style={styles.header}>
         <View style={styles.headerCopy}>
-          <Text style={styles.brand}>BeniAid</Text>
+          <Text style={styles.brand}>BeneAid</Text>
           <Text style={styles.headerTitle}>Beneficiary Application</Text>
         </View>
         <TouchableOpacity onPress={refresh} disabled={refreshing} style={styles.refreshButton}>

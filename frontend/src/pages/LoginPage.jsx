@@ -150,8 +150,8 @@ const GoogleSignInButton = ({ onSuccess, onError }) => {
 
   const handleDownloadApk = () => {
     const downloadLink = document.createElement('a');
-    downloadLink.href = '/downloads/BeniAid.apk';
-    downloadLink.download = 'BeniAid.apk';
+    downloadLink.href = '/downloads/BeneAid.apk';
+    downloadLink.download = 'BeneAid.apk';
     document.body.appendChild(downloadLink);
     downloadLink.click();
     downloadLink.remove();
@@ -209,7 +209,7 @@ const GoogleSignInButton = ({ onSuccess, onError }) => {
                   onClick={handleDownloadApk}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-xl text-[11px] transition"
                 >
-                  <Download className="w-3.5 h-3.5" /> I-download ang BeniAid APK
+                  <Download className="w-3.5 h-3.5" /> I-download ang BeneAid APK
                 </button>
                 <button
                   type="button"
@@ -248,10 +248,10 @@ const GoogleSignInButton = ({ onSuccess, onError }) => {
             <div className="space-y-3 text-xs text-slate-300">
               <div className="p-3 bg-blue-950/50 rounded-2xl border border-blue-900/50">
                 <p className="font-bold text-blue-300 text-xs flex items-center gap-1.5">
-                  <Download className="w-4 h-4" /> Solusyon 1 (Inirerekomenda): BeniAid Mobile App
+                  <Download className="w-4 h-4" /> Solusyon 1 (Inirerekomenda): BeneAid Mobile App
                 </p>
                 <p className="mt-1 text-[11px] leading-relaxed text-slate-400">
-                  I-download ang official BeniAid Android app. Sa mobile app, suportado ang Android Google Play Services at may digital QR pass!
+                  I-download ang official BeneAid Android app. Sa mobile app, suportado ang Android Google Play Services at may digital QR pass!
                 </p>
                 <button
                   type="button"
@@ -261,7 +261,7 @@ const GoogleSignInButton = ({ onSuccess, onError }) => {
                   }}
                   className="mt-2.5 w-full py-2 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-xl transition text-center text-xs flex items-center justify-center gap-1.5"
                 >
-                  <Download className="w-4 h-4" /> I-download ang BeniAid APK
+                  <Download className="w-4 h-4" /> I-download ang BeneAid APK
                 </button>
               </div>
 
@@ -341,8 +341,8 @@ export default function LoginPage() {
   return (
     <div className="grid min-h-screen place-items-center bg-slate-900 px-4 py-10 text-slate-100">
       <div className="w-full max-w-md rounded-[2rem] border border-slate-800 bg-slate-950/90 p-8 shadow-2xl shadow-slate-900/40 backdrop-blur-xl">
-        <img src="/beniaid-logo.png" alt="BeniAid logo" className="mb-5 h-16 w-16 rounded-full bg-white object-contain shadow-md" />
-        <h1 className="text-3xl font-semibold">BeniAid Login</h1>
+        <img src="/beniaid-logo.png" alt="BeneAid logo" className="mb-5 h-16 w-16 rounded-full bg-white object-contain shadow-md" />
+        <h1 className="text-3xl font-semibold">BeneAid Login</h1>
         <p className="mt-2 text-sm text-slate-400">Sign in to access the beneficiary management system.</p>
         {sessionExpiredNotice && (
           <div className="mt-4 rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-200 flex items-center justify-between">

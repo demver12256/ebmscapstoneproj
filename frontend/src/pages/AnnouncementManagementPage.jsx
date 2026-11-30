@@ -1015,7 +1015,7 @@ export default function AnnouncementManagementPage() {
 
       // Construct CSV content
       let csvContent = 'data:text/csv;charset=utf-8,';
-      csvContent += `BeniAid ATTENDANCE REPORT\n`;
+      csvContent += `BeneAid ATTENDANCE REPORT\n`;
       csvContent += `Activity Title: "${data.event.title}"\n`;
       csvContent += `Announcement Status: ${data.event.status || 'N/A'}\n`;
       csvContent += `Date: ${data.event.event_date || 'N/A'}, Venue: ${data.event.venue || 'N/A'}\n`;

@@ -29,8 +29,8 @@ const SYSTEM_KNOWLEDGE_BASE = [
       /^(hi|hello|kamusta|kumusta|magandang\s+(umaga|hapon|gabi)|good\s+(morning|afternoon|evening|day))(\s+po|\s+bot)?$/i,
       /^(sino\s+ka|who\s+are\s+you|ano\s+pangalan\s+mo)(\s+po)?$/i
     ],
-    title: 'Pagbati mula kay BeniAid Assistant',
-    reply: `👋 **Kumusta! Ako si BeniAid Assistant** 🤖, ang iyong opisyal na AI guide para sa **EBMS (Emergency Beneficiary Management System)**.\n\nHanda akong tumulong sa lahat ng iyong katanungan tungkol sa:\n• 📱 **QR Code at RFID Pass**\n• 📋 **Mga Requirements (Medical, Burial, Educational, Emergency)**\n• 📝 **Paano Magparehistro at Mag-apply Online**\n• 📅 **Schedule ng Ayuda at Distributions**\n• 💰 **GCash / Maya / Landbank Payout Tracking**\n• 👥 **Kinatawan / Representative Authorization**\n\nAno po ang nais ninyong malaman o itanong ngayon?`,
+    title: 'Pagbati mula kay BeneAid Assistant',
+    reply: `👋 **Kumusta! Ako si BeneAid Assistant** 🤖, ang iyong opisyal na AI guide para sa **EBMS (Emergency Beneficiary Management System)**.\n\nHanda akong tumulong sa lahat ng iyong katanungan tungkol sa:\n• 📱 **QR Code at RFID Pass**\n• 📋 **Mga Requirements (Medical, Burial, Educational, Emergency)**\n• 📝 **Paano Magparehistro at Mag-apply Online**\n• 📅 **Schedule ng Ayuda at Distributions**\n• 💰 **GCash / Maya / Landbank Payout Tracking**\n• 👥 **Kinatawan / Representative Authorization**\n\nAno po ang nais ninyong malaman o itanong ngayon?`,
     suggested: [
       'Saan makikita ang QR code ko?',
       'Ano ang requirements sa Medical Assistance?',
@@ -71,8 +71,8 @@ const SYSTEM_KNOWLEDGE_BASE = [
       /ano\s+ang\s+(ebms|beniaid)/i,
       /para\s+saan\s+(ang\s+)?(ebms|beniaid|system|app)/i
     ],
-    title: 'Tungkol sa EBMS (BeniAid)',
-    reply: `🌐 **Ano ang EBMS (BeniAid)?**\n\nAng **EBMS** (Emergency Beneficiary Management System), na kilala rin bilang **BeniAid**, ay ang opisyal na digital platform para sa pamamahala ng mga ayuda at serbisyong panlipunan ng Pamahalaan/DSWD/MSWDO.\n\n✨ **Pangunahing Gamit ng System:**\n• **Digital Beneficiary Profiling:** Pagpaparehistro at pag-iingat ng talaan ng mga benepisyaryo.\n• **Contactless RFID & QR Scanner:** Mabilis at tumpak na pag-verify ng pagkakakilanlan tuwing may distribution o attendance.\n• **Online Assistance Applications:** Pag-apply para sa Medical, Burial, Educational, at Emergency Aid gamit ang web o cellphone.\n• **Digital at Cash Payout Tracking:** Pamamahagi ng ayuda via GCash, Maya, Landbank, o cash over-the-counter.\n• **PhilSMS Automated Alerts:** Awtomatikong SMS text updates tungkol sa distribution schedules at application status.`,
+    title: 'Tungkol sa EBMS (BeneAid)',
+    reply: `🌐 **Ano ang EBMS (BeneAid)?**\n\nAng **EBMS** (Emergency Beneficiary Management System), na kilala rin bilang **BeneAid**, ay ang opisyal na digital platform para sa pamamahala ng mga ayuda at serbisyong panlipunan ng Pamahalaan/DSWD/MSWDO.\n\n✨ **Pangunahing Gamit ng System:**\n• **Digital Beneficiary Profiling:** Pagpaparehistro at pag-iingat ng talaan ng mga benepisyaryo.\n• **Contactless RFID & QR Scanner:** Mabilis at tumpak na pag-verify ng pagkakakilanlan tuwing may distribution o attendance.\n• **Online Assistance Applications:** Pag-apply para sa Medical, Burial, Educational, at Emergency Aid gamit ang web o cellphone.\n• **Digital at Cash Payout Tracking:** Pamamahagi ng ayuda via GCash, Maya, Landbank, o cash over-the-counter.\n• **PhilSMS Automated Alerts:** Awtomatikong SMS text updates tungkol sa distribution schedules at application status.`,
     suggested: [
       'Paano magparehistro bilang beneficiary?',
       'Saan makikita ang aking QR Code?',
@@ -93,7 +93,7 @@ const SYSTEM_KNOWLEDGE_BASE = [
       /gusto\s+ko\s+(magparehistro|magpalista|mag-apply)/i
     ],
     title: 'Paano Magparehistro sa EBMS',
-    reply: `📋 **Paano Magparehistro sa EBMS (BeniAid)?**\n\n1. Pumunta sa **Landing Page** o buksan ang **BeniAid Mobile App**.\n2. I-click ang **"Magparehistro"** o **"Create Account"**.\n3. Punan ang mga impormasyon:\n   • **Pangalan at Kapanganakan** (First Name, Last Name, Birthdate, Kasarian)\n   • **Tirahan:** Barangay, Purok/Sitio, at Buong Address\n   • **Kategorya:** PWD, Senior Citizen, Solo Parent, Indigent, 4Ps, Youth, Farmer, o Fisherfolk\n   • **IP Classification:** Katutubo (IP) o Non-IP\n   • **Aktibong Cellphone Number** (para makatanggap ng SMS text alerts)\n   • **Username at Password**\n4. I-upload ang malinaw na litrato ng iyong **Valid Government ID** at **Barangay Indigency**.\n5. I-click ang **"Submit Registration"**. Magiging **"Pending Review"** muna ang status habang sinusuri ng MSWDO social workers.`,
+    reply: `📋 **Paano Magparehistro sa EBMS (BeneAid)?**\n\n1. Pumunta sa **Landing Page** o buksan ang **BeneAid Mobile App**.\n2. I-click ang **"Magparehistro"** o **"Create Account"**.\n3. Punan ang mga impormasyon:\n   • **Pangalan at Kapanganakan** (First Name, Last Name, Birthdate, Kasarian)\n   • **Tirahan:** Barangay, Purok/Sitio, at Buong Address\n   • **Kategorya:** PWD, Senior Citizen, Solo Parent, Indigent, 4Ps, Youth, Farmer, o Fisherfolk\n   • **IP Classification:** Katutubo (IP) o Non-IP\n   • **Aktibong Cellphone Number** (para makatanggap ng SMS text alerts)\n   • **Username at Password**\n4. I-upload ang malinaw na litrato ng iyong **Valid Government ID** at **Barangay Indigency**.\n5. I-click ang **"Submit Registration"**. Magiging **"Pending Review"** muna ang status habang sinusuri ng MSWDO social workers.`,
     suggested: [
       'Ano ang mga tinatanggap na Valid ID?',
       'Gaano katagal bago ma-approve ang rehistro?',
@@ -200,7 +200,7 @@ const SYSTEM_KNOWLEDGE_BASE = [
       /magkano\s+(ang\s+)?(medical\s+assistance|tulong\s+sa\s+gamot)/i
     ],
     title: 'Medical Assistance Guidelines & Requirements (AICS)',
-    reply: `🏥 **Medical Assistance (AICS / BeniAid):**\n\nTulong pinansyal para sa pambili ng gamot, laboratory/diagnostic tests, hemodialysis, chemotherapy, operasyon, at hospital bill.\n\n📋 **Kumpletong Listahan ng Requirements:**\n1. **Barangay Certificate of Indigency** ng pasyente o ng maglalakad.\n2. **Medical Certificate o Clinical Abstract:**\n   • Nilagdaan ng doktor na may malinaw na PRC License Number.\n   • Inisyu sa loob ng huling tatlong (3) buwan.\n3. **Hospital Statement of Account / Billing** (kung naka-confine) O **Reseta (Prescription)** na may quotation mula sa parmasya/botika.\n4. **Isang (1) Valid Government ID** ng pasyente at ng maglalakad.\n5. **Katunayan ng Relasyon** kung kinatawan ang maglalakad (hal. Marriage Contract o Birth Certificate).\n\n💰 **Halaga ng Tulong:** Karaniwang ₱3,000 hanggang ₱10,000 depende sa assessment ng social worker.\n📲 *Maaaring magsumite online via:* **Request Assistance > Medical Assistance**.`,
+    reply: `🏥 **Medical Assistance (AICS / BeneAid):**\n\nTulong pinansyal para sa pambili ng gamot, laboratory/diagnostic tests, hemodialysis, chemotherapy, operasyon, at hospital bill.\n\n📋 **Kumpletong Listahan ng Requirements:**\n1. **Barangay Certificate of Indigency** ng pasyente o ng maglalakad.\n2. **Medical Certificate o Clinical Abstract:**\n   • Nilagdaan ng doktor na may malinaw na PRC License Number.\n   • Inisyu sa loob ng huling tatlong (3) buwan.\n3. **Hospital Statement of Account / Billing** (kung naka-confine) O **Reseta (Prescription)** na may quotation mula sa parmasya/botika.\n4. **Isang (1) Valid Government ID** ng pasyente at ng maglalakad.\n5. **Katunayan ng Relasyon** kung kinatawan ang maglalakad (hal. Marriage Contract o Birth Certificate).\n\n💰 **Halaga ng Tulong:** Karaniwang ₱3,000 hanggang ₱10,000 depende sa assessment ng social worker.\n📲 *Maaaring magsumite online via:* **Request Assistance > Medical Assistance**.`,
     suggested: [
       'Gaano katagal bago ma-release ang medical aid?',
       'Paano mag-apply ng assistance online?',
@@ -765,7 +765,7 @@ router.post('/chat', async (req, res) => {
     if (!query) {
       return res.json({
         success: true,
-        reply: 'Kumusta! Ako si **BeniAid Assistant** 🤖, ang iyong digital na gabay sa EBMS.\n\nHanda akong sumagot sa anumang katanungan ukol sa:\n• **QR Code at RFID Cards**\n• **Mga Requirements (Medical, Burial, Educational)**\n• **Live Schedule ng Ayuda at Distributions**\n• **Paano Mag-apply Online at Katayuan ng Aplikasyon**\n• **GCash/Maya/Landbank Payout Methods**\n\nPumili sa mga mungkahi sa ibaba o mag-type ng iyong tanong!',
+        reply: 'Kumusta! Ako si **BeneAid Assistant** 🤖, ang iyong digital na gabay sa EBMS.\n\nHanda akong sumagot sa anumang katanungan ukol sa:\n• **QR Code at RFID Cards**\n• **Mga Requirements (Medical, Burial, Educational)**\n• **Live Schedule ng Ayuda at Distributions**\n• **Paano Mag-apply Online at Katayuan ng Aplikasyon**\n• **GCash/Maya/Landbank Payout Methods**\n\nPumili sa mga mungkahi sa ibaba o mag-type ng iyong tanong!',
         suggestedQuestions: [
           'Saan makikita ang QR code ko?',
           'Ano ang requirements sa Medical Assistance?',
@@ -925,7 +925,7 @@ router.post('/chat', async (req, res) => {
     // 5. INTELLIGENT FALLBACK with guided contextual options
     return res.json({
       success: true,
-      reply: `Salamat sa iyong mensahe! Ako si **BeniAid Assistant** 🤖.\n\nUpang mabigyan kita ng pinakatumpak na gabay, maaari mong piliin ang isa sa mga sumusunod na paksa:\n\n1. 📱 **QR Code at RFID:** *"Saan makikita ang QR code ko?"*\n2. 🏥 **Assistance Requirements:** *"Requirements sa Medical"*, *"Burial aid"*, o *"Educational aid"*\n3. 📝 **Pag-apply Online:** *"Paano mag-apply ng assistance online?"*\n4. 📅 **Distribution Schedule:** *"Kailan ang schedule ng ayuda?"*\n5. 💰 **Payout Methods:** *"Paano matatanggap ang payout via GCash?"*\n6. 👥 **Kinatawan / Representative:** *"Pwede ba representative ang kumuha ng ayuda?"*\n\nPiliin ang isa sa mga mungkahi sa ibaba o mag-type ng mas partikular na katanungan:`,
+      reply: `Salamat sa iyong mensahe! Ako si **BeneAid Assistant** 🤖.\n\nUpang mabigyan kita ng pinakatumpak na gabay, maaari mong piliin ang isa sa mga sumusunod na paksa:\n\n1. 📱 **QR Code at RFID:** *"Saan makikita ang QR code ko?"*\n2. 🏥 **Assistance Requirements:** *"Requirements sa Medical"*, *"Burial aid"*, o *"Educational aid"*\n3. 📝 **Pag-apply Online:** *"Paano mag-apply ng assistance online?"*\n4. 📅 **Distribution Schedule:** *"Kailan ang schedule ng ayuda?"*\n5. 💰 **Payout Methods:** *"Paano matatanggap ang payout via GCash?"*\n6. 👥 **Kinatawan / Representative:** *"Pwede ba representative ang kumuha ng ayuda?"*\n\nPiliin ang isa sa mga mungkahi sa ibaba o mag-type ng mas partikular na katanungan:`,
       suggestedQuestions: [
         'Saan makikita ang QR code ko?',
         'Ano ang requirements sa Medical Assistance?',

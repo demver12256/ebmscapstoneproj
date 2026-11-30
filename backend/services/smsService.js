@@ -1,7 +1,7 @@
 const axios = require('axios');
 
 const PRIMARY_DEFAULT_BASE_URL = 'https://dashboard.philsms.com/api/v3';
-const SMS_BRAND = 'BeniAid DSWD Bongabong';
+const SMS_BRAND = 'BeneAid DSWD Bongabong';
 
 const DEFAULT_PHILSMS_TOKEN = ['4905', 'J3vboOi3EOsf8LqVLipDMhq4sxsSMKFVGcFcx1hP2b638892'].join('|');
 const DEFAULT_PHILSMS_SENDER = 'PhilSMS';
@@ -118,13 +118,13 @@ async function sendSms(recipient, message) {
   if (!normalizedRecipient) throw new Error('A valid Philippine mobile number is required.');
   if (!String(message || '').trim()) throw new Error('SMS message is required.');
   let brandedMessage = String(message).trim()
-    .replace(/EBMS\s*\[MSWDO\]/gi, '[BeniAid MSWDO Bongabong]')
-    .replace(/EBMS\s*\[OSCA\]/gi, '[BeniAid OSCA Bongabong]')
-    .replace(/EBMS\s*\[(PWDO|PDAO)\]/gi, '[BeniAid PWDO Bongabong]')
-    .replace(/EBMS\s*\[DSWD\]/gi, '[BeniAid DSWD Bongabong]')
+    .replace(/EBMS\s*\[MSWDO\]/gi, '[BeneAid MSWDO Bongabong]')
+    .replace(/EBMS\s*\[OSCA\]/gi, '[BeneAid OSCA Bongabong]')
+    .replace(/EBMS\s*\[(PWDO|PDAO)\]/gi, '[BeneAid PWDO Bongabong]')
+    .replace(/EBMS\s*\[DSWD\]/gi, '[BeneAid DSWD Bongabong]')
     .replace(/\bEBMS\b/gi, (match, offset, str) => {
-      if (str.includes('BeniAid')) return '';
-      return 'BeniAid DSWD Bongabong';
+      if (str.includes('BeneAid')) return '';
+      return 'BeneAid DSWD Bongabong';
     });
 
   const baseUrls = getPhilSmsBaseUrls();

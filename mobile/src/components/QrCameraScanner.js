@@ -39,7 +39,7 @@ const QrCameraScanner = ({ visible, onClose, onScan, title = 'Live Camera QR Sca
         }
         const result = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.CAMERA, {
           title: 'Camera Permission',
-          message: 'Kailangan ng BeniAid ang camera para ma-scan ang QR Pass ng benepisyaryo.',
+          message: 'Kailangan ng BeneAid ang camera para ma-scan ang QR Pass ng benepisyaryo.',
           buttonPositive: 'Payagan',
           buttonNegative: 'Huwag',
         });
@@ -95,7 +95,7 @@ const QrCameraScanner = ({ visible, onClose, onScan, title = 'Live Camera QR Sca
             <View style={s.center}>
               <Text style={s.errorTitle}>Hindi pinayagan ang camera</Text>
               <Text style={s.infoText}>
-                I-enable ang camera permission para sa BeniAid upang magamit ang QR scanner.
+                I-enable ang camera permission para sa BeneAid upang magamit ang QR scanner.
               </Text>
               <TouchableOpacity
                 style={s.settingsBtn}
@@ -124,7 +124,7 @@ const QrCameraScanner = ({ visible, onClose, onScan, title = 'Live Camera QR Sca
 
         <View style={s.footer}>
           <Text style={s.footerText}>
-            Sinusuportahan: BeniAid Digital QR Pass (EBMS-QR), Beneficiary ID QR, at barcode.
+            Sinusuportahan: BeneAid Digital QR Pass (EBMS-QR), Beneficiary ID QR, at barcode.
           </Text>
         </View>
       </View>

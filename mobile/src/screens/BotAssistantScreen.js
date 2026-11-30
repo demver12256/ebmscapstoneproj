@@ -30,7 +30,7 @@ export default function BotAssistantScreen({ onBack, darkMode = false, user }) {
     {
       id: 1,
       sender: 'bot',
-      text: 'Magandang araw! Ako si BeniAid Assistant 🤖. Paano kita matutulungan ngayon? Pwede kang magtanong ukol sa QR Code, requirements, ayuda schedule, o application.',
+      text: 'Magandang araw! Ako si BeneAid Assistant 🤖. Paano kita matutulungan ngayon? Pwede kang magtanong ukol sa QR Code, requirements, ayuda schedule, o application.',
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     },
   ]);
@@ -94,7 +94,7 @@ export default function BotAssistantScreen({ onBack, darkMode = false, user }) {
       {
         id: Date.now(),
         sender: 'bot',
-        text: 'Kumusta! Ako si BeniAid Assistant 🤖. Ano ang nais mong itanong?',
+        text: 'Kumusta! Ako si BeneAid Assistant 🤖. Ano ang nais mong itanong?',
         time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       },
     ]);
@@ -117,7 +117,7 @@ export default function BotAssistantScreen({ onBack, darkMode = false, user }) {
           <Text style={styles.backBtnText}>‹ Bumalik</Text>
         </TouchableOpacity>
         <View style={styles.headerCenter}>
-          <Text style={styles.headerTitle}>BeniAid Assistant 🤖</Text>
+          <Text style={styles.headerTitle}>BeneAid Assistant 🤖</Text>
           <Text style={styles.headerSubtitle}>Online • EBMS Helpdesk</Text>
         </View>
         <TouchableOpacity style={styles.resetBtn} onPress={handleReset}>

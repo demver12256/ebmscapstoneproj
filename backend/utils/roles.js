@@ -69,52 +69,52 @@ const isMswdoEligibility = (category, role) => {
 
 /**
  * Resolves the SMS/Notification Brand Prefix based on user role, creator, agency, or target category:
- * - senior_citizen_admin -> "BeniAid OSCA Bongabong"
- * - pwd_admin -> "BeniAid PWDO Bongabong"
- * - mswdo_admin / mswdo_staff -> "BeniAid MSWDO Bongabong"
- * - admin / staff / barangay / DSWD -> "BeniAid DSWD Bongabong"
+ * - senior_citizen_admin -> "BeneAid OSCA Bongabong"
+ * - pwd_admin -> "BeneAid PWDO Bongabong"
+ * - mswdo_admin / mswdo_staff -> "BeneAid MSWDO Bongabong"
+ * - admin / staff / barangay / DSWD -> "BeneAid DSWD Bongabong"
  */
 const getOfficeBrand = (source, fallbackAgency = 'DSWD') => {
   if (!source) {
     const fb = String(fallbackAgency).toUpperCase();
-    if (fb === 'MSWDO') return 'BeniAid MSWDO Bongabong';
-    if (fb === 'OSCA') return 'BeniAid OSCA Bongabong';
-    if (fb === 'PWDO' || fb === 'PDAO') return 'BeniAid PWDO Bongabong';
-    return 'BeniAid DSWD Bongabong';
+    if (fb === 'MSWDO') return 'BeneAid MSWDO Bongabong';
+    if (fb === 'OSCA') return 'BeneAid OSCA Bongabong';
+    if (fb === 'PWDO' || fb === 'PDAO') return 'BeneAid PWDO Bongabong';
+    return 'BeneAid DSWD Bongabong';
   }
 
   // If source is a string (e.g. role name or agency name)
   if (typeof source === 'string') {
     const s = source.toLowerCase();
     if (s === 'senior_citizen_admin' || s === 'senior_citizen_staff' || s === 'osca') {
-      return 'BeniAid OSCA Bongabong';
+      return 'BeneAid OSCA Bongabong';
     }
     if (s === 'pwd_admin' || s === 'pwd_staff' || s === 'pwdo' || s === 'pdao') {
-      return 'BeniAid PWDO Bongabong';
+      return 'BeneAid PWDO Bongabong';
     }
     if (s === 'mswdo_admin' || s === 'mswdo_staff' || s === 'mswdo') {
-      return 'BeniAid MSWDO Bongabong';
+      return 'BeneAid MSWDO Bongabong';
     }
-    if (s.includes('senior')) return 'BeniAid OSCA Bongabong';
-    if (s.includes('pwd') || s.includes('disabilit')) return 'BeniAid PWDO Bongabong';
-    return 'BeniAid DSWD Bongabong';
+    if (s.includes('senior')) return 'BeneAid OSCA Bongabong';
+    if (s.includes('pwd') || s.includes('disabilit')) return 'BeneAid PWDO Bongabong';
+    return 'BeneAid DSWD Bongabong';
   }
 
   // If source is a user or entity object
   const role = source.role || source.User?.role || source.CreatedBy?.role || source.Creator?.role || source.Reviewer?.role || source.created_by_role;
-  if (role === 'senior_citizen_admin' || role === 'senior_citizen_staff') return 'BeniAid OSCA Bongabong';
-  if (role === 'pwd_admin' || role === 'pwd_staff') return 'BeniAid PWDO Bongabong';
-  if (role === 'mswdo_admin' || role === 'mswdo_staff') return 'BeniAid MSWDO Bongabong';
-  if (role === 'admin' || role === 'staff' || role === 'barangay') return 'BeniAid DSWD Bongabong';
+  if (role === 'senior_citizen_admin' || role === 'senior_citizen_staff') return 'BeneAid OSCA Bongabong';
+  if (role === 'pwd_admin' || role === 'pwd_staff') return 'BeneAid PWDO Bongabong';
+  if (role === 'mswdo_admin' || role === 'mswdo_staff') return 'BeneAid MSWDO Bongabong';
+  if (role === 'admin' || role === 'staff' || role === 'barangay') return 'BeneAid DSWD Bongabong';
 
   // Check agency
   const agency = source.agency || source.Agency || source.Program?.agency;
   if (agency) {
     const ag = String(agency).toUpperCase();
-    if (ag === 'OSCA') return 'BeniAid OSCA Bongabong';
-    if (ag === 'PWDO' || ag === 'PDAO') return 'BeniAid PWDO Bongabong';
-    if (ag === 'MSWDO') return 'BeniAid MSWDO Bongabong';
-    if (ag === 'DSWD') return 'BeniAid DSWD Bongabong';
+    if (ag === 'OSCA') return 'BeneAid OSCA Bongabong';
+    if (ag === 'PWDO' || ag === 'PDAO') return 'BeneAid PWDO Bongabong';
+    if (ag === 'MSWDO') return 'BeneAid MSWDO Bongabong';
+    if (ag === 'DSWD') return 'BeneAid DSWD Bongabong';
   }
 
   // Check target_programs / sector / title
@@ -122,13 +122,13 @@ const getOfficeBrand = (source, fallbackAgency = 'DSWD') => {
   const title = String(source.title || '');
   const cat = String(source.target_category || source.category || '').toLowerCase();
   if (cat.includes('senior') || programs.toLowerCase().includes('senior') || title.toLowerCase().includes('senior citizen')) {
-    return 'BeniAid OSCA Bongabong';
+    return 'BeneAid OSCA Bongabong';
   }
   if (cat.includes('pwd') || cat.includes('disabilit') || programs.toLowerCase().includes('pwd') || title.toLowerCase().includes('pwd')) {
-    return 'BeniAid PWDO Bongabong';
+    return 'BeneAid PWDO Bongabong';
   }
 
-  return 'BeniAid DSWD Bongabong';
+  return 'BeneAid DSWD Bongabong';
 };
 
 const getOfficeName = (source) => {

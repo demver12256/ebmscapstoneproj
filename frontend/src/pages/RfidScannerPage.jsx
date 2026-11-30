@@ -113,7 +113,7 @@ export default function RfidScannerPage() {
       const unclaimedTxns = allTxns.filter(t => t.status === 'pending');
 
       const worksheetData = [
-        ['BeniAid DISTRIBUTION SESSION REPORT'],
+        ['BeneAid DISTRIBUTION SESSION REPORT'],
         ['Event Title:', selectedEventData?.title || eventName],
         ['Program:', selectedEventData?.Program?.name || 'N/A'],
         ['Barangay:', selectedEventData?.Barangay?.barangay_name || 'N/A'],

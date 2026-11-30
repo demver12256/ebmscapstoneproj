@@ -1276,7 +1276,7 @@ function writeAutoSizedExcel(rows, filename, sheetName = 'Report') {
     return `<!DOCTYPE html>
 <html>
 <head>
-  <title>BeniAid Report - ${now}</title>
+  <title>BeneAid Report - ${now}</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body { font-family: Arial, sans-serif; font-size: 12px; color: #111; padding: 24px; }
@@ -1299,7 +1299,7 @@ function writeAutoSizedExcel(rows, filename, sheetName = 'Report') {
 </head>
 <body>
   <div class="header">
-    <h1>BeniAid Beneficiary Management System</h1>
+    <h1>BeneAid Beneficiary Management System</h1>
     <p>Official Report &mdash; Generated: ${now}</p>
     ${!isSectorAdmin && programFilter ? `<p>Program Filter: ${programs.find(p => String(p.id) === String(programFilter))?.name || ''}</p>` : ''}
     ${categoryFilter ? `<p>Category Filter: ${categoryFilter}</p>` : ''}
@@ -1326,7 +1326,7 @@ function writeAutoSizedExcel(rows, filename, sheetName = 'Report') {
     <thead><tr>${tableHeaders}</tr></thead>
     <tbody>${rowsHTML || `<tr><td colSpan="8" style="text-align:center;padding:20px;">${cfg.emptyMsg}</td></tr>`}</tbody>
   </table>
-  <div class="footer">BeniAid &copy; ${new Date().getFullYear()} &mdash; Confidential &mdash; Page 1</div>
+  <div class="footer">BeneAid &copy; ${new Date().getFullYear()} &mdash; Confidential &mdash; Page 1</div>
 </body>
 </html>`;
   };
@@ -2373,7 +2373,7 @@ function writeAutoSizedExcel(rows, filename, sheetName = 'Report') {
 
       {/* Footer */}
       <div className="text-center py-4 text-sm text-slate-500">
-        © 2026 BeniAid Beneficiary Management System. All rights reserved. | Version 1.0.0
+        © 2026 BeneAid Beneficiary Management System. All rights reserved. | Version 1.0.0
       </div>
 
       {/* Distribution Detail Modal */}

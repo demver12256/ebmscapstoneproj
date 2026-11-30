@@ -14,13 +14,13 @@ const DEFAULT_SUGGESTIONS = [
   'Mga hotline at helpdesk'
 ];
 
-export default function BeniAidBot() {
+export default function BeneAidBot() {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState([
     {
       id: 1,
       sender: 'bot',
-      text: 'Magandang araw! Ako si **BeniAid Assistant** 🤖. May maitutulong ba ako tungkol sa QR code, requirements, ayuda schedule, o application?',
+      text: 'Magandang araw! Ako si **BeneAid Assistant** 🤖. May maitutulong ba ako tungkol sa QR code, requirements, ayuda schedule, o application?',
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     }
   ]);
@@ -164,7 +164,7 @@ export default function BeniAidBot() {
       {
         id: Date.now(),
         sender: 'bot',
-        text: 'Kumusta ulit! Ako si **BeniAid Assistant** 🤖. Ano ang nais mong itanong?',
+        text: 'Kumusta ulit! Ako si **BeneAid Assistant** 🤖. Ano ang nais mong itanong?',
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       }
     ]);
@@ -229,8 +229,8 @@ export default function BeniAidBot() {
           onPointerCancel={handlePointerCancel}
           style={{ touchAction: 'none' }}
           className="group relative flex items-center justify-center w-14 h-14 rounded-full bg-gradient-to-tr from-[#002870] via-[#00338D] to-[#0052cc] text-white shadow-2xl hover:shadow-[#00338D]/50 cursor-grab active:cursor-grabbing hover:scale-105 active:scale-95 transition-transform duration-150 select-none border-2 border-white/20"
-          aria-label="Open BeniAid Chatbot"
-          title="BeniAid Assistant (Maaaring i-drag kahit saan)"
+          aria-label="Open BeneAid Chatbot"
+          title="BeneAid Assistant (Maaaring i-drag kahit saan)"
         >
           <div className="relative flex items-center justify-center">
             <Bot className="w-7 h-7 text-white pointer-events-none" />
@@ -259,11 +259,11 @@ export default function BeniAidBot() {
           <div className="bg-gradient-to-r from-[#00338D] via-[#0047AB] to-[#002870] text-white p-3.5 flex items-center justify-between shadow-md select-none">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-full bg-white p-0.5 flex items-center justify-center border border-white/20 shadow-sm shrink-0">
-                <img src="/beniaid-logo.png" alt="BeniAid Bot" className="w-full h-full rounded-full object-contain" />
+                <img src="/beniaid-logo.png" alt="BeneAid Bot" className="w-full h-full rounded-full object-contain" />
               </div>
               <div>
                 <div className="flex items-center gap-1.5">
-                  <h3 className="font-bold text-sm tracking-wide">BeniAid Assistant</h3>
+                  <h3 className="font-bold text-sm tracking-wide">BeneAid Assistant</h3>
                   <span className="text-[10px] bg-emerald-500/30 text-emerald-200 font-semibold px-1.5 py-0.2 rounded border border-emerald-400/30">AI Bot</span>
                 </div>
                 <p className="text-[11px] text-white/80 flex items-center gap-1">

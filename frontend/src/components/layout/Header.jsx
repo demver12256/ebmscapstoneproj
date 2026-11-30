@@ -434,8 +434,8 @@ export default function Header({ mobileMenuOpen = false, onOpenMobileMenu }) {
           <Menu className="h-5 w-5" />
         </button>
         <div className="flex items-center gap-2 text-base font-bold tracking-tight text-dswd-blue sm:hidden">
-          <img src="/beniaid-logo.png" alt="BeniAid logo" className="h-8 w-8 rounded-full bg-white object-contain shadow-xs" />
-          <span>BeniAid</span>
+          <img src="/beniaid-logo.png" alt="BeneAid logo" className="h-8 w-8 rounded-full bg-white object-contain shadow-xs" />
+          <span>BeneAid</span>
         </div>
       </div>
 

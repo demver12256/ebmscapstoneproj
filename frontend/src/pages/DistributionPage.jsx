@@ -582,7 +582,7 @@ export default function DistributionPage() {
       const totalBudget = parseFloat(eventData.budget || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 });
 
       const worksheetData = [
-        ['BeniAid BENEFIT DISTRIBUTION REPORT'],
+        ['BeneAid BENEFIT DISTRIBUTION REPORT'],
         ['Event Title:', eventData.title],
         ['Program:', programName],
         ['Barangay:', barangayName],

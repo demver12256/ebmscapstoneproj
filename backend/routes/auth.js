@@ -75,7 +75,7 @@ router.post('/send-mobile-otp', async (req, res, next) => {
     const otpRecord = await Otp.create({ contact_number: contactNumber, otp_code: otpCode, expires_at: new Date(Date.now() + 5 * 60 * 1000), verified: false });
     let sent = false;
     try {
-      await sendSms(contactNumber, `BeniAid DSWD Bongabong verification code: ${otpCode}. Expires in 5 minutes.`);
+      await sendSms(contactNumber, `BeneAid DSWD Bongabong verification code: ${otpCode}. Expires in 5 minutes.`);
       sent = true;
     } catch (smsError) {
       console.error('[MOBILE OTP] SMS send failed:', smsError.message);
@@ -131,12 +131,12 @@ router.post('/send-otp', async (req, res, next) => {
     if (transporter) {
       try {
         await transporter.sendMail({
-          from: `"BeniAid DSWD Bongabong" <${process.env.SMTP_USER}>`,
+          from: `"BeneAid DSWD Bongabong" <${process.env.SMTP_USER}>`,
           to: email,
-          subject: 'BeniAid DSWD Bongabong - Your Verification Code',
+          subject: 'BeneAid DSWD Bongabong - Your Verification Code',
           html: `
             <div style="font-family: Arial, sans-serif; max-width: 480px; margin: 0 auto; padding: 32px; background: #f8fafc; border-radius: 12px;">
-              <h2 style="color: #0038A8; margin-bottom: 8px;">BeniAid DSWD Bongabong Verification Code</h2>
+              <h2 style="color: #0038A8; margin-bottom: 8px;">BeneAid DSWD Bongabong Verification Code</h2>
               <p style="color: #475569; margin-bottom: 24px;">Use the following code to verify your email address. This code expires in 5 minutes.</p>
               <div style="background: #0038A8; color: white; font-size: 32px; font-weight: bold; text-align: center; padding: 16px 32px; border-radius: 8px; letter-spacing: 8px; margin-bottom: 24px;">
                 ${otpCode}
@@ -272,12 +272,12 @@ router.post('/forgot-password/send-otp', async (req, res, next) => {
     try {
       if (method === 'email') {
         await transporter.sendMail({
-          from: `"BeniAid DSWD Bongabong" <${process.env.SMTP_USER}>`,
+          from: `"BeneAid DSWD Bongabong" <${process.env.SMTP_USER}>`,
           to: destination,
-          subject: 'BeniAid DSWD Bongabong - Password Reset Code',
+          subject: 'BeneAid DSWD Bongabong - Password Reset Code',
           html: `
             <div style="font-family: Arial, sans-serif; max-width: 480px; margin: 0 auto; padding: 32px; background: #f8fafc; border-radius: 12px;">
-              <h2 style="color: #0038A8; margin-bottom: 8px;">BeniAid DSWD Bongabong Password Reset</h2>
+              <h2 style="color: #0038A8; margin-bottom: 8px;">BeneAid DSWD Bongabong Password Reset</h2>
               <p style="color: #475569; margin-bottom: 12px;">Gamitin ang 6-digit verification code na ito. Mag-e-expire ito sa loob ng 10 minuto:</p>
               <div style="background: #0038A8; color: white; font-size: 32px; font-weight: bold; text-align: center; padding: 16px 32px; border-radius: 8px; letter-spacing: 8px; margin-bottom: 24px;">${otpCode}</div>
               <p style="color: #94a3b8; font-size: 12px;">Kung hindi mo hiniling ang reset na ito, balewalain ang email na ito.</p>
@@ -285,7 +285,7 @@ router.post('/forgot-password/send-otp', async (req, res, next) => {
           `,
         });
       } else {
-        await sendSms(destination, `BeniAid DSWD Bongabong password reset code: ${otpCode}. Expires in 10 minutes.`);
+        await sendSms(destination, `BeneAid DSWD Bongabong password reset code: ${otpCode}. Expires in 10 minutes.`);
       }
     } catch (deliveryError) {
       await otpRecord.update({ verified: true });

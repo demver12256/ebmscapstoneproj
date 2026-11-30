@@ -4,7 +4,7 @@ import Header from './Header';
 import Sidebar from './Sidebar';
 import MobileBottomNav from './MobileBottomNav';
 import StaffMswdoNotificationPopupModal from '../StaffMswdoNotificationPopupModal';
-import BeniAidBot from '../BeniAidBot';
+import BeneAidBot from '../BeneAidBot';
 import InactiveBeneficiaryScreen from '../InactiveBeneficiaryScreen';
 import { useAuth } from '../../context/AuthContext';
 
@@ -28,7 +28,7 @@ export default function MainLayout() {
       </div>
       {!isInactiveBeneficiary && <MobileBottomNav />}
       {!isInactiveBeneficiary && <StaffMswdoNotificationPopupModal />}
-      {!isInactiveBeneficiary && <BeniAidBot />}
+      {!isInactiveBeneficiary && <BeneAidBot />}
     </div>
   );
 }

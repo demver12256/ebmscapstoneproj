@@ -122,7 +122,7 @@ async function dispatchAnnouncementNotifications(announcement, adminUserId) {
         notification_type: 'announcement',
         beneficiary_id: b.id,
         phone_number: contactNumber,
-        message: `[BeniAid DSWD Bongabong ANNOUNCEMENT] ${announcement.title}: ${announcement.message.substring(0, 90)}... ${schedText}`,
+        message: `[BeneAid DSWD Bongabong ANNOUNCEMENT] ${announcement.title}: ${announcement.message.substring(0, 90)}... ${schedText}`,
         status: 'queued',
       });
     }

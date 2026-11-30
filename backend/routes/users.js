@@ -327,7 +327,7 @@ router.post('/', async (req, res, next) => {
         try {
           await SMSNotification.create({
             beneficiary_id: createdBen.id,
-            message: `Magandang araw ${first_name}! Ang iyong BeniAid account bilang benepisyaryo (${normalizedCategory}) ay direktang naaprubahan ni ${req.user.first_name || 'Admin'}. Ang iyong opisyal na ${is4Ps ? 'Household Number' : 'Beneficiary ID'} ay ${customId}.`,
+            message: `Magandang araw ${first_name}! Ang iyong BeneAid account bilang benepisyaryo (${normalizedCategory}) ay direktang naaprubahan ni ${req.user.first_name || 'Admin'}. Ang iyong opisyal na ${is4Ps ? 'Household Number' : 'Beneficiary ID'} ay ${customId}.`,
             status: 'sent',
             sent_at: new Date()
           });

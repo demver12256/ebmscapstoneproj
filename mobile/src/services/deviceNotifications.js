@@ -1,8 +1,8 @@
 import { NativeModules, PermissionsAndroid, Platform } from 'react-native';
 
 const CHANNEL_ID = 'beniaid-beneficiary-notifications';
-const CHANNEL_NAME = 'BeniAid notifications';
-const nativeNotifications = NativeModules.BeniAidNotifications;
+const CHANNEL_NAME = 'BeneAid notifications';
+const nativeNotifications = NativeModules.BeneAidNotifications;
 
 export const prepareDeviceNotifications = async () => {
   if (Platform.OS !== 'android' || !nativeNotifications) return false;
@@ -14,7 +14,7 @@ export const prepareDeviceNotifications = async () => {
       PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS || 'android.permission.POST_NOTIFICATIONS',
       {
         title: 'Pahintulot sa notification',
-        message: 'Payagan ang BeniAid na magpakita ng mahahalagang abiso sa iyong cellphone.',
+        message: 'Payagan ang BeneAid na magpakita ng mahahalagang abiso sa iyong cellphone.',
         buttonPositive: 'Payagan',
         buttonNegative: 'Hindi ngayon',
       }
@@ -29,8 +29,8 @@ export const showDeviceNotification = async (notificationId, title, body) => {
   if (Platform.OS !== 'android' || !nativeNotifications) return false;
   return nativeNotifications.showNotification(
     String(notificationId),
-    String(title || 'BeniAid'),
-    String(body || 'May bago kang abiso sa BeniAid.')
+    String(title || 'BeneAid'),
+    String(body || 'May bago kang abiso sa BeneAid.')
   );
 };
 

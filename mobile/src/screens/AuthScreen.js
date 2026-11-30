@@ -489,7 +489,7 @@ export default function AuthScreen({ onLoginSuccess }) {
                 />
               </View>
 
-              <Text style={styles.title}>Sign in to BeniAid</Text>
+              <Text style={styles.title}>Sign in to BeneAid</Text>
               <Text style={styles.subtitle}>Access your municipal benefits, RFID records &amp; assistance</Text>
 
               {loginError ? (
@@ -1118,7 +1118,7 @@ export default function AuthScreen({ onLoginSuccess }) {
           )}
 
           <Text style={styles.footerNote}>
-            © 2026 Municipality of Bongabong • BeniAid Social Welfare &amp; Development
+            © 2026 Municipality of Bongabong • BeneAid Social Welfare &amp; Development
           </Text>
         </ScrollView>
       </KeyboardAvoidingView>
