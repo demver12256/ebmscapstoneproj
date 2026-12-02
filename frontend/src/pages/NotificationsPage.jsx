@@ -19,6 +19,29 @@ import {
 import { announcementApi, notificationApi, beneficiaryApi, assistanceRequestApi, messageApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 
+const isDswdFourPsFdsAnnouncement = (announcement) => {
+  const creatorRole = announcement?.CreatedBy?.role || announcement?.created_by_role;
+  if (!['admin', 'staff', 'barangay'].includes(creatorRole)) return false;
+
+  let targets = announcement?.target_programs || [];
+  if (typeof targets === 'string') {
+    try { targets = JSON.parse(targets); } catch { targets = [targets]; }
+  }
+  const targetText = Array.isArray(targets) ? targets.join(' ') : String(targets || '');
+  const searchableText = `${announcement?.title || ''} ${announcement?.message || ''} ${announcement?.program || ''} ${announcement?.sector || ''} ${targetText}`.toLowerCase();
+  return /\b4\s*ps\b|\bfds\b|family development session/.test(searchableText);
+};
+
+const isUnnotifiedFourPsFdsNotification = (notification) => {
+  const referenceType = String(notification?.reference_type || '').toLowerCase();
+  const type = String(notification?.type || '').toLowerCase();
+  const isAnnouncementNotification = referenceType.startsWith('announcement')
+    || referenceType === 'event'
+    || type === 'announcement';
+  const message = `${notification?.title || ''} ${notification?.message || ''}`.toLowerCase();
+  return isAnnouncementNotification && /\b4\s*ps\b|\bfds\b|family development session/.test(message);
+};
+
 export default function NotificationsPage() {
   const { user } = useAuth();
   const location = useLocation();
@@ -63,6 +86,7 @@ export default function NotificationsPage() {
         list = list.filter((a) => a.created_by_user_id === user.id || a.assigned_staff_id === user.id || ['senior_citizen_admin', 'senior_citizen_staff'].includes(a.CreatedBy?.role));
       } else if (user?.role === 'pwd_admin') {
         list = list.filter((a) => {
+          if (isDswdFourPsFdsAnnouncement(a)) return false;
           const targets = Array.isArray(a.target_programs) ? a.target_programs : [];
           const textMatch = targets.some((t) => String(t).toLowerCase().includes('pwd') || String(t).toLowerCase().includes('disabil'));
           const titleMatch = (a.title || '').toLowerCase().includes('pwd') || (a.title || '').toLowerCase().includes('pdao');
@@ -91,11 +115,13 @@ export default function NotificationsPage() {
         if (!res.data?.pagination?.has_more) break;
         offset = res.data.pagination.next_offset;
       }
-      setNotifications(allNotifications);
+      setNotifications(user?.role === 'pwd_admin'
+        ? allNotifications.filter((notification) => !isUnnotifiedFourPsFdsNotification(notification))
+        : allNotifications);
     } catch (err) {
       console.error('Failed to load notifications:', err);
     }
-  }, []);
+  }, [user?.role]);
 
   const fetchBellItems = useCallback(async () => {
     const role = user?.role;
