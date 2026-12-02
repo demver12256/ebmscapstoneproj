@@ -1061,12 +1061,35 @@ export default function AnnouncementManagementPage() {
   // Helper getters
   const getProgramNames = (pIds) => {
     if (!Array.isArray(pIds) || pIds.length === 0) return 'None';
-    if (pIds.length === programs.length) return 'All Programs';
-    return programs
-      .filter((p) => pIds.includes(p.id))
-      .map((p) => p.code || p.name)
-      .join(', ');
+
+    const selectedValues = pIds.map((value) => String(value).trim().toLowerCase());
+    const selectedCategories = TARGET_CATEGORIES.filter((category) =>
+      selectedValues.includes(category.toLowerCase())
+    );
+
+    if (selectedCategories.length > 0) {
+      if (selectedCategories.length === TARGET_CATEGORIES.length) return 'All Beneficiaries';
+
+      const audienceLabels = {
+        '4Ps Household Beneficiaries': '4Ps Beneficiaries',
+        'Senior Citizens (Social Pension)': 'Senior Citizen Beneficiaries',
+        'Persons with Disabilities (PWD)': 'PWD Beneficiaries',
+      };
+      return selectedCategories.map((category) => audienceLabels[category] || category).join(', ');
+    }
+
+    const selectedIds = new Set(pIds.map((value) => String(value)));
+    const matchingPrograms = programs.filter((program) => selectedIds.has(String(program.id)));
+    if (programs.length > 0 && matchingPrograms.length === programs.length) return 'All Programs';
+
+    const programNames = matchingPrograms.map((program) => program.code || program.name);
+    return programNames.length > 0 ? programNames.join(', ') : pIds.join(', ');
   };
+
+  const isBeneficiaryCategoryTarget = (pIds) => Array.isArray(pIds)
+    && pIds.some((value) => TARGET_CATEGORIES.some((category) =>
+      category.toLowerCase() === String(value).trim().toLowerCase()
+    ));
 
   const getBarangayNames = (bIdsInput) => {
     const bIds = parseBarangayIds(bIdsInput);
@@ -1390,7 +1413,9 @@ export default function AnnouncementManagementPage() {
                       <td className="py-4 px-4">
                         <div className="space-y-1 text-xs">
                           <div>
-                            <span className="font-semibold text-slate-400 block text-[10px] uppercase">Programs:</span>
+                            <span className="font-semibold text-slate-400 block text-[10px] uppercase">
+                              {isBeneficiaryCategoryTarget(ann.target_programs) ? 'Beneficiaries:' : 'Programs:'}
+                            </span>
                             <span className="inline-block bg-blue-50 text-blue-800 font-bold px-2 py-0.5 rounded-md border border-blue-200">
                               {getProgramNames(ann.target_programs)}
                             </span>
