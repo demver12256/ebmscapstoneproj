@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import BeneAidBot from '../components/BeneAidBot';
 
-const MOBILE_APK_VERSION = '1.5.0-20261018';
+const MOBILE_APK_VERSION = '2.3-20261203';
 const PWD_DISABILITY_TYPES = [
   'Deaf / Hard of Hearing',
   'Intellectual Disability',

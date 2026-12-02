@@ -335,6 +335,32 @@ export default function BeneficiaryProfilePage() {
                 <p className="font-semibold">{beneficiary?.civil_status}</p>
               </div>
             </div>
+
+            {/pwd|disabilit/i.test(String(beneficiary?.category || '')) && (
+              <>
+                <div className="flex items-center gap-3 text-sm">
+                  <IdCard className="w-5 h-5 text-slate-400" />
+                  <div>
+                    <p className="text-slate-500">Type of Disability</p>
+                    <p className="font-semibold">{beneficiary?.type_of_disability || 'Not provided'}</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3 text-sm">
+                  <IdCard className="w-5 h-5 text-slate-400" />
+                  <div>
+                    <p className="text-slate-500">Specific Disability / Medical Condition</p>
+                    <p className="font-semibold">{beneficiary?.specific_disability || 'Not provided'}</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3 text-sm">
+                  <IdCard className="w-5 h-5 text-slate-400" />
+                  <div>
+                    <p className="text-slate-500">Cause of Disability</p>
+                    <p className="font-semibold">{beneficiary?.disability_cause || 'Not provided'}</p>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
 
           <div className="space-y-4">

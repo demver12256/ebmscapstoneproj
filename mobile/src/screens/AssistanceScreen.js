@@ -273,6 +273,30 @@ export default function AssistanceScreen({ onBack, onRequestNew, user, profile }
           </View>
         </View>
 
+        {/* Active enrolled programs: show the actual program name, not only the count. */}
+        <View style={styles.enrolledProgramsCard}>
+          <Text style={styles.enrolledProgramsTitle}>Mga Programang Enrolled Ka</Text>
+          {enrollments.length === 0 ? (
+            <Text style={styles.enrolledProgramsEmpty}>Wala pang active program enrollment sa iyong record.</Text>
+          ) : enrollments.map((enrollment, index) => {
+            const program = enrollment.BenefitProgram || enrollment.Program || {};
+            const programName = program.name || enrollment.program_name || 'Benefit Program';
+            return (
+              <View key={enrollment.id || `${programName}-${index}`} style={styles.enrolledProgramItem}>
+                <Text style={styles.enrolledProgramName}>{programName}</Text>
+                <Text style={styles.enrolledProgramMeta}>
+                  {program.benefit_type || 'Social assistance'}
+                  {program.agency ? ` • ${program.agency}` : ''}
+                </Text>
+                <Text style={styles.enrolledProgramMeta}>
+                  Status: {enrollment.status || 'Active'}
+                  {enrollment.enrollment_date ? ` • Enrolled ${formatDate(enrollment.enrollment_date)}` : ''}
+                </Text>
+              </View>
+            );
+          })}
+        </View>
+
         {/* Tracking Section Header Card (Image 3) */}
         <View style={styles.trackingHeaderCard}>
           <View style={styles.trackingTopRow}>
@@ -525,6 +549,43 @@ const styles = StyleSheet.create({
   statCardsGrid: {
     gap: 12,
     marginBottom: 16,
+  },
+  enrolledProgramsCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 14,
+    padding: 16,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#ddd6fe',
+  },
+  enrolledProgramsTitle: {
+    color: '#312e81',
+    fontSize: 15,
+    fontWeight: '800',
+    marginBottom: 10,
+  },
+  enrolledProgramsEmpty: {
+    color: '#64748b',
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  enrolledProgramItem: {
+    backgroundColor: '#f5f3ff',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#e9d5ff',
+    padding: 12,
+    marginTop: 8,
+  },
+  enrolledProgramName: {
+    color: '#1e1b4b',
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  enrolledProgramMeta: {
+    color: '#64748b',
+    fontSize: 11,
+    marginTop: 4,
   },
   coloredStatCard: {
     borderRadius: 14,

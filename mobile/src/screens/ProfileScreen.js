@@ -359,6 +359,13 @@ export default function ProfileScreen({ user, profile, onOpenDrawer, onProfileUp
           <ProfileField label="Birthdate" value={formatDate(profile?.birthdate)} icon="▦" />
           <ProfileField label="Sex" value={profile?.sex} icon="♙" />
           <ProfileField label="Civil Status" value={profile?.civil_status} icon="♧" />
+          {/pwd|disabilit/i.test(String(profile?.category || '')) && (
+            <>
+              <ProfileField label="Type of Disability" value={profile?.type_of_disability || 'Not provided'} icon="PWD" />
+              <ProfileField label="Specific Disability / Medical Condition" value={profile?.specific_disability || 'Not provided'} icon="+" />
+              <ProfileField label="Cause of Disability" value={profile?.disability_cause || 'Not provided'} icon="i" />
+            </>
+          )}
         </View>
 
         <View style={styles.infoCard}>
