@@ -338,6 +338,8 @@ connectDatabase()
   .then(async () => {
     await initFileStorageTable();
     await createDefaultAdmin();
+    const { clear4PsFdsCoordinationNotifications } = require('./scripts/clear_4ps_fds_coordination_notifications');
+    await clear4PsFdsCoordinationNotifications();
     // Rename legacy meeting announcement titles to updated designations requested by user
     try {
       const { Announcement } = require('./db');
