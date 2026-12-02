@@ -516,10 +516,8 @@ async function dispatchAnnouncementNotifications(announcement, adminUserId, { fo
     });
   }
 
-  // OPTIONAL: NOTIFY SENIOR CITIZEN ADMIN (OSCA) IF notify_senior IS ENABLED OR TARGETS SENIOR CITIZENS (STRICTLY ADMIN ONLY, NOT STAFF)
-  const shouldNotifySenior = Boolean(announcement.notify_senior) || (
-    Array.isArray(announcement.target_programs) && announcement.target_programs.some(p => String(p).toLowerCase().includes('senior'))
-  ) || (typeof announcement.target_programs === 'string' && announcement.target_programs.toLowerCase().includes('senior'));
+  // Notify OSCA only when the creator selects the inter-office coordination option.
+  const shouldNotifySenior = Boolean(announcement.notify_senior);
 
   let seniorCount = 0;
   if (shouldNotifySenior) {
@@ -556,10 +554,8 @@ async function dispatchAnnouncementNotifications(announcement, adminUserId, { fo
     });
   }
 
-  // OPTIONAL: NOTIFY PWD ADMIN (PDAO) IF notify_pwd IS ENABLED OR TARGETS PWD (STRICTLY ADMIN ONLY, NOT STAFF)
-  const shouldNotifyPwd = Boolean(announcement.notify_pwd) || (
-    Array.isArray(announcement.target_programs) && announcement.target_programs.some(p => String(p).toLowerCase().includes('pwd') || String(p).toLowerCase().includes('disabil'))
-  ) || (typeof announcement.target_programs === 'string' && (announcement.target_programs.toLowerCase().includes('pwd') || announcement.target_programs.toLowerCase().includes('disabil')));
+  // Notify PDAO only when the creator selects the inter-office coordination option.
+  const shouldNotifyPwd = Boolean(announcement.notify_pwd);
 
   let pwdCount = 0;
   if (shouldNotifyPwd) {
@@ -1529,8 +1525,8 @@ router.post('/', authorize('admin', 'staff', 'barangay'), async (req, res, next)
       target_barangays: parsedBarangays,
       target_sitios: parsedSitios,
       notify_mswdo: (req.user.role === 'admin' && notify_mswdo !== undefined) ? !!notify_mswdo : false,
-      notify_senior: ((req.user.role === 'admin' || req.user.role === 'mswdo_admin') && (notify_senior || (Array.isArray(targetCatsOrProgs) && targetCatsOrProgs.some(t => String(t).toLowerCase().includes('senior'))))) ? true : (notify_senior !== undefined ? !!notify_senior : false),
-      notify_pwd: ((req.user.role === 'admin' || req.user.role === 'mswdo_admin') && (notify_pwd || (Array.isArray(targetCatsOrProgs) && targetCatsOrProgs.some(t => String(t).toLowerCase().includes('pwd') || String(t).toLowerCase().includes('disabil'))))) ? true : (notify_pwd !== undefined ? !!notify_pwd : false),
+      notify_senior: ['admin', 'mswdo_admin'].includes(req.user.role) && !!notify_senior,
+      notify_pwd: ['admin', 'mswdo_admin'].includes(req.user.role) && !!notify_pwd,
       assigned_staff_id: req.body.assigned_staff_id ? Number(req.body.assigned_staff_id) : null,
       created_by_user_id: req.user.id,
       recipient_count: previewMatches.length,
@@ -2340,8 +2336,8 @@ router.put('/:id', authorize('admin', 'staff', 'barangay'), async (req, res, nex
       recipient_count: nextStatus === 'pending_approval' ? previewMatches.length : announcement.recipient_count,
       beneficiary_visibility_at: new Date(),
       notify_mswdo: (req.user.role === 'admin' && notify_mswdo !== undefined) ? !!notify_mswdo : announcement.notify_mswdo,
-      notify_senior: ((req.user.role === 'admin' || req.user.role === 'mswdo_admin') && (notify_senior || (Array.isArray(targetCatsOrProgs) && targetCatsOrProgs.some(t => String(t).toLowerCase().includes('senior'))))) ? true : (notify_senior !== undefined ? !!notify_senior : announcement.notify_senior),
-      notify_pwd: ((req.user.role === 'admin' || req.user.role === 'mswdo_admin') && (notify_pwd || (Array.isArray(targetCatsOrProgs) && targetCatsOrProgs.some(t => String(t).toLowerCase().includes('pwd') || String(t).toLowerCase().includes('disabil'))))) ? true : (notify_pwd !== undefined ? !!notify_pwd : announcement.notify_pwd),
+      notify_senior: ['admin', 'mswdo_admin'].includes(req.user.role) && notify_senior !== undefined ? !!notify_senior : announcement.notify_senior,
+      notify_pwd: ['admin', 'mswdo_admin'].includes(req.user.role) && notify_pwd !== undefined ? !!notify_pwd : announcement.notify_pwd,
       assigned_staff_id: req.body.assigned_staff_id !== undefined ? (req.body.assigned_staff_id ? Number(req.body.assigned_staff_id) : null) : announcement.assigned_staff_id,
     });
 

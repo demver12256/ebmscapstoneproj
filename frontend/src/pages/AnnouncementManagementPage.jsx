@@ -702,6 +702,11 @@ export default function AnnouncementManagementPage() {
     }
 
     const annPrograms = Array.isArray(ann.target_programs) ? ann.target_programs : [];
+    const annTargetText = [ann.target_categories, ann.target_programs]
+      .flatMap((value) => Array.isArray(value) ? value : [value])
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase();
     const matchedCategories = activeAllowedCategories.filter((cat) => {
       const catProgIds = mapCategoriesToProgramIds([cat], programs);
       return catProgIds.some((id) => annPrograms.includes(id));
@@ -735,8 +740,8 @@ export default function AnnouncementManagementPage() {
       target_barangays: parsedTargetBarangays,
       target_sitios: parsedTargetSitios,
       notify_mswdo: !!ann.notify_mswdo,
-      notify_senior: !!ann.notify_senior,
-      notify_pwd: !!ann.notify_pwd,
+      notify_senior: !!ann.notify_senior || annTargetText.includes('senior') || annTargetText.includes('osca') || annTargetText.includes('pension'),
+      notify_pwd: !!ann.notify_pwd || annTargetText.includes('pwd') || annTargetText.includes('disabil') || annTargetText.includes('pdao'),
       assigned_staff_id: ann.assigned_staff_id || '',
     });
     setIsModalOpen(true);
@@ -858,13 +863,10 @@ export default function AnnouncementManagementPage() {
       return;
     }
 
-    const targetsSenior = activeCats.some((c) => String(c).toLowerCase().includes('senior'));
-    const targetsPwd = activeCats.some((c) => String(c).toLowerCase().includes('pwd') || String(c).toLowerCase().includes('disabil'));
-
     const payload = {
       ...formData,
-      notify_senior: formData.notify_senior || targetsSenior,
-      notify_pwd: formData.notify_pwd || targetsPwd,
+      notify_senior: Boolean(formData.notify_senior),
+      notify_pwd: Boolean(formData.notify_pwd),
       status: isBarangayStaff
         ? (formData.status === 'draft' ? 'draft' : 'pending_approval')
         : formData.status,
@@ -1414,7 +1416,19 @@ export default function AnnouncementManagementPage() {
                                 <span>+ MSWDO</span>
                               </span>
                             )}
-                            {!ann.notify_mswdo && (
+                            {ann.notify_senior && (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-md">
+                                <BellRing className="w-2.5 h-2.5 text-rose-600" />
+                                <span>+ OSCA / Senior Admin</span>
+                              </span>
+                            )}
+                            {ann.notify_pwd && (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-violet-700 bg-violet-50 border border-violet-200 px-2 py-0.5 rounded-md">
+                                <BellRing className="w-2.5 h-2.5 text-violet-600" />
+                                <span>+ PDAO / PWD Admin</span>
+                              </span>
+                            )}
+                            {!ann.notify_mswdo && !ann.notify_senior && !ann.notify_pwd && (
                               <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-500 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-md">
                                 Direct Only (Barangay & Beneficiary)
                               </span>
@@ -2480,7 +2494,7 @@ export default function AnnouncementManagementPage() {
                       <span>Notification Scope & Inter-Office Coordination</span>
                     </label>
                     {(() => {
-                      const selectedCount = formData.notify_mswdo ? 1 : 0;
+                      const selectedCount = [formData.notify_mswdo, formData.notify_senior, formData.notify_pwd].filter(Boolean).length;
                       return (
                         <span className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full border shadow-xs ${
                           selectedCount > 0 
@@ -2525,6 +2539,46 @@ export default function AnnouncementManagementPage() {
                         </div>
                       </button>
                     )}
+
+                    {[
+                      {
+                        key: 'notify_senior',
+                        label: 'OSCA / Senior Citizen Admin',
+                        description: 'Magpadala ng opisyal na abiso sa OSCA upang makipag-coordinate sa mga senior citizen.',
+                        icon: '👵',
+                      },
+                      {
+                        key: 'notify_pwd',
+                        label: 'PDAO / PWD Admin',
+                        description: 'Magpadala ng opisyal na abiso sa PDAO upang makipag-coordinate sa mga PWD.',
+                        icon: '♿',
+                      },
+                    ].map((option) => (
+                      <button
+                        key={option.key}
+                        type="button"
+                        onClick={() => setFormData((prev) => ({ ...prev, [option.key]: !prev[option.key] }))}
+                        className={`flex items-start gap-3 p-3 rounded-2xl border-2 text-left transition select-none cursor-pointer ${
+                          formData[option.key]
+                            ? 'bg-white border-indigo-600 shadow-md ring-2 ring-indigo-500/20'
+                            : 'bg-white/70 border-slate-200 hover:border-slate-300 text-slate-600'
+                        }`}
+                      >
+                        <div className="mt-0.5 shrink-0">
+                          <div className={`w-4 h-4 rounded-md border flex items-center justify-center transition-colors ${
+                            formData[option.key] ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-300 bg-white'
+                          }`}>
+                            {formData[option.key] && <Check className="w-3 h-3 stroke-[3]" />}
+                          </div>
+                        </div>
+                        <div className="space-y-0.5 min-w-0">
+                          <div className="text-xs font-black text-slate-900 flex items-center gap-1.5 flex-wrap">
+                            <span>{option.icon} {option.label}</span>
+                          </div>
+                          <p className="text-[10px] text-slate-500 leading-tight">{option.description}</p>
+                        </div>
+                      </button>
+                    ))}
 
                   </div>
                 </div>
@@ -2597,6 +2651,8 @@ export default function AnnouncementManagementPage() {
                             ? (() => {
                                 const extraNames = [];
                                 if (formData.notify_mswdo) extraNames.push('MSWDO');
+                                if (formData.notify_senior) extraNames.push('Senior Admin');
+                                if (formData.notify_pwd) extraNames.push('PWD Admin');
                                 return extraNames.length > 0
                                   ? `Publish & Notify (+ ${extraNames.join(', ')})`
                                   : 'Publish & Notify Direct';
@@ -2657,7 +2713,17 @@ export default function AnnouncementManagementPage() {
                       + MSWDO Admin Notified
                     </span>
                   )}
-                  {!selectedAnnouncementStats.notify_mswdo && (
+                  {selectedAnnouncementStats.notify_senior && (
+                    <span className="px-2 py-0.5 rounded text-[10px] font-extrabold bg-rose-50 text-rose-700 border border-rose-200">
+                      + OSCA / Senior Admin Notified
+                    </span>
+                  )}
+                  {selectedAnnouncementStats.notify_pwd && (
+                    <span className="px-2 py-0.5 rounded text-[10px] font-extrabold bg-violet-50 text-violet-700 border border-violet-200">
+                      + PDAO / PWD Admin Notified
+                    </span>
+                  )}
+                  {!selectedAnnouncementStats.notify_mswdo && !selectedAnnouncementStats.notify_senior && !selectedAnnouncementStats.notify_pwd && (
                     <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
                       Direct Lamang (Walang ibang tanggapan)
                     </span>
