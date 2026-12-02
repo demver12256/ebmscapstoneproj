@@ -173,10 +173,11 @@ export default function SeniorCitizenAdminPage() {
       if (annRes.status === 'fulfilled') {
         const rawAnn = annRes.value.data?.data || [];
         const seniorAnn = rawAnn.filter(a => {
-          const t = `${a.title} ${a.program || ''} ${a.sector || ''} ${a.target_categories || ''}`.toLowerCase();
-          return t.includes('senior') || t.includes('osca') || t.includes('pension');
+          const t = `${a.title || ''} ${a.program || ''} ${a.sector || ''} ${a.target_categories || ''} ${a.target_programs || ''}`.toLowerCase();
+          const isFourPsAnnouncement = /\b4\s*ps\b|\bfds\b|family development session/.test(t);
+          return !isFourPsAnnouncement && (t.includes('senior') || t.includes('osca') || t.includes('pension'));
         });
-        setAnnouncements(seniorAnn.length > 0 ? seniorAnn : rawAnn);
+        setAnnouncements(seniorAnn);
       }
 
       // 6. Assistance Requests
