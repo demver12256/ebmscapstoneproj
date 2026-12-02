@@ -1379,7 +1379,7 @@ export default function AnnouncementManagementPage() {
                               </span>
                             )}
                             <span>•</span>
-                            <span>{new Date(ann.created_at || ann.createdAt).toLocaleDateString()}</span>
+                            <span>{ann.event_date ? String(ann.event_date).slice(0, 10) : new Date(ann.created_at || ann.createdAt).toLocaleDateString()}</span>
                           </div>
                         </div>
                       </td>
