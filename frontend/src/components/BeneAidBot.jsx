@@ -290,7 +290,7 @@ export default function BeneAidBot() {
             </div>
           </div>
 
-          <div className="px-3 py-1.5 text-[9px] leading-snug text-slate-600 bg-blue-50 border-b border-blue-100">Kapag naka-configure ang Gemini, ipoproseso nito ang iyong tanong. Huwag magsama ng sensitibong personal, medikal, o pinansyal na detalye.</div>
+          <div className="px-3 py-1.5 text-[9px] leading-snug text-slate-600 bg-blue-50 border-b border-blue-100">Kapag naka-configure ang Groq, ipoproseso nito ang iyong tanong. Huwag magsama ng sensitibong personal, medikal, o pinansyal na detalye.</div>
 
           {/* Messages Area */}
           <div className="flex-1 overflow-y-auto p-4 space-y-3.5 bg-slate-50/60">

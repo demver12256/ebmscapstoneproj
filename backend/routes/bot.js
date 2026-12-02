@@ -19,11 +19,11 @@ const DEFAULT_SUGGESTED_QUESTIONS = [
   'Paano mag-apply ng assistance online?'
 ];
 
-async function generateGeminiReply(query, matchedKnowledge) {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
+async function generateGroqReply(query, matchedKnowledge) {
+  const apiKey = process.env.GROQ_API_KEY?.trim();
   if (!apiKey) return null;
 
-  const model = process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite';
+  const model = process.env.GROQ_MODEL?.trim() || 'openai/gpt-oss-20b';
   const knowledgeContext = matchedKnowledge
     ? `Relevant approved BeneAid help article:\nTopic: ${matchedKnowledge.title}\nAnswer: ${matchedKnowledge.reply}`
     : 'No matching approved help article was found for this question.';
@@ -37,41 +37,35 @@ async function generateGeminiReply(query, matchedKnowledge) {
     knowledgeContext,
   ].join('\n\n');
 
-  const response = await fetch(
-    'https://generativelanguage.googleapis.com/v1beta/interactions',
-    {
-      method: 'POST',
-      timeout: 12000,
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': apiKey,
-        'Api-Revision': '2026-05-20',
-      },
-      body: JSON.stringify({
-        model,
-        input: query,
-        system_instruction: systemInstruction,
-        generation_config: {
-          max_output_tokens: 450,
-        },
-      }),
-    }
-  );
+  const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    timeout: 12000,
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify({
+      model,
+      messages: [
+        { role: 'system', content: systemInstruction },
+        { role: 'user', content: query },
+      ],
+      max_completion_tokens: 450,
+    }),
+  });
 
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
-    const status = payload?.error?.status || response.status;
-    throw new Error(`Gemini API request failed: ${status}`);
+    const status = payload?.error?.type || payload?.error?.code || response.status;
+    throw new Error(`Groq API request failed: ${status}`);
   }
 
-  const reply = typeof payload?.output_text === 'string'
-    ? payload.output_text.trim()
-    : (payload?.steps || [])
-      .filter((step) => step.type === 'model_output')
-      .flatMap((step) => step.content || [])
-      .map((part) => part.text || '')
-      .join('\n')
-      .trim();
+  const content = payload?.choices?.[0]?.message?.content;
+  const reply = typeof content === 'string'
+    ? content.trim()
+    : Array.isArray(content)
+      ? content.map((part) => part.text || '').join('\n').trim()
+      : '';
 
   return reply || null;
 }
@@ -979,18 +973,18 @@ router.post('/chat', async (req, res) => {
 
     // 4. INTELLIGENT KNOWLEDGE BASE MATCHING
     const match = findBestMatch(query);
-    const geminiReply = await generateGeminiReply(query, match).catch((geminiError) => {
-      console.warn('[Bot Gemini] Request failed; using local FAQ fallback:', geminiError.message);
+    const groqReply = await generateGroqReply(query, match).catch((groqError) => {
+      console.warn('[Bot Groq] Request failed; using local FAQ fallback:', groqError.message);
       return null;
     });
 
-    if (geminiReply) {
+    if (groqReply) {
       return res.json({
         success: true,
-        reply: geminiReply,
+        reply: groqReply,
         suggestedQuestions: match?.suggested || DEFAULT_SUGGESTED_QUESTIONS,
-        provider: 'gemini',
-        model: process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite',
+        provider: 'groq',
+        model: process.env.GROQ_MODEL?.trim() || 'openai/gpt-oss-20b',
       });
     }
 
