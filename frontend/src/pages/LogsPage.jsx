@@ -533,7 +533,7 @@ export default function LogsPage({ defaultTab = 'system' }) {
                       <th className="px-4 py-3">Mobile No.</th>
                       <th className="px-4 py-3">Message Content</th>
                       <th className="px-4 py-3">Status</th>
-                      <th className="px-4 py-3">Provider Detail / Error</th>
+                      <th className="px-4 py-3">Reference</th>
                       <th className="px-4 py-3">Sent / Logged</th>
                       <th className="px-4 py-3 text-right">Actions</th>
                     </tr>
@@ -589,7 +589,9 @@ export default function LogsPage({ defaultTab = 'system' }) {
                             )}
                           </td>
                           <td className="px-4 py-3 max-w-xs font-mono text-[10px] text-slate-500">
-                            {item.failure_reason ? (
+                            {isFailed ? (
+                              <span className="text-slate-600">Ref: {item.provider_message_id || item.id}</span>
+                            ) : item.failure_reason ? (
                               <span className="text-red-600 line-clamp-2" title={item.failure_reason}>
                                 {item.failure_reason}
                               </span>
