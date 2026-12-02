@@ -15,6 +15,7 @@ import Input from '../components/ui/Input';
 import ConfirmModal from '../components/ui/ConfirmModal';
 import { beneficiaryApi, barangayApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import { findBeneficiaryDocument, VALID_ID_DOCUMENT_LABEL } from '../utils/beneficiaryDocuments';
 
 export default function BeneficiaryListPage() {
   const { user } = useAuth();
@@ -625,18 +626,18 @@ export default function BeneficiaryListPage() {
     }
   };
 
-  const getRequiredFilesList = (cat = '') => {
-    const list = [
-      { name: 'Valid Government ID / National ID', required: true }
-    ];
-    if (cat.includes('4Ps')) {
-      list.push({ name: 'PSA Birth Certificate', required: true });
+  const getRequiredFilesList = (cat = '', hasSchoolChildren = false) => {
+    const normalizedCategory = String(cat || '').toLowerCase();
+    const list = [{ name: VALID_ID_DOCUMENT_LABEL, required: true }];
+    if (normalizedCategory.includes('4ps')) {
       list.push({ name: 'Barangay Certificate of Residency or Indigency', required: true });
-      list.push({ name: 'Certificate of Enrollment', required: false });
-    } else if (cat.includes('Senior')) {
+      if (hasSchoolChildren === true || hasSchoolChildren === 1 || hasSchoolChildren === '1') {
+        list.push({ name: 'Certificate of Enrollment', required: true });
+      }
+    } else if (normalizedCategory.includes('senior')) {
       list.push({ name: 'Social Pension Application Form', required: true });
       list.push({ name: 'OSCA ID (optional if available)', required: false });
-    } else if (cat.includes('PWD') || cat.includes('Disabilit')) {
+    } else if (normalizedCategory.includes('pwd') || normalizedCategory.includes('disabilit')) {
       list.push({ name: 'Medical Certificate', required: true });
       list.push({ name: 'PWD Application Form', required: true });
     }
@@ -3141,7 +3142,7 @@ export default function BeneficiaryListPage() {
                       <div className="space-y-1.5">
                         <label className="block text-xs font-semibold text-slate-700">Flag Missing / Invalid Documents:</label>
                         <div className="space-y-1 bg-white p-3 rounded-lg border border-slate-200 max-h-36 overflow-y-auto">
-                          {getRequiredFilesList(selectedApp.category).map((d) => (
+                          {getRequiredFilesList(selectedApp.category, selectedApp.has_school_aged_children).map((d) => (
                             <label key={d.name} className="flex items-center gap-2 text-xs font-semibold text-slate-600 cursor-pointer">
                               <input
                                 type="checkbox"
@@ -3167,8 +3168,8 @@ export default function BeneficiaryListPage() {
                 <div>
                   <h4 className="font-bold text-sm text-slate-900 uppercase tracking-wider mb-3">Submitted Documents</h4>
                   <div className="divide-y divide-slate-100 bg-slate-50 border border-slate-100 rounded-2xl p-4 space-y-2">
-                    {getRequiredFilesList(selectedApp.category).map((req, i) => {
-                      const file = selectedApp.Documents?.find(d => d.document_type === req.name);
+                    {getRequiredFilesList(selectedApp.category, selectedApp.has_school_aged_children).map((req, i) => {
+                      const file = findBeneficiaryDocument(selectedApp.Documents, req.name);
                       return (
                         <div key={i} className="py-2.5 flex items-center justify-between text-sm">
                           <div className="space-y-0.5">

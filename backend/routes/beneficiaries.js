@@ -55,7 +55,7 @@ const upload = multer({
     if (allowedMimes.includes(file.mimetype)) {
       cb(null, true);
     } else {
-      cb(new Error('Invalid file type. Only PDF, Word (DOC/DOCX), JPG, JPEG, and PNG are allowed.'));
+      cb(new Error('Invalid file type. Only PDF, Word (DOC/DOCX), JPG, JPEG, PNG, and WEBP are allowed.'));
     }
   }
 });
@@ -1077,7 +1077,7 @@ router.post('/me/submit', authorize('beneficiary'), async (req, res, next) => {
       || submittedSchoolChildrenValue === 1
       || submittedSchoolChildrenValue === '1'
       || submittedSchoolChildrenValue === 'true';
-    const requiredDocumentTypes = ['Valid ID', 'National ID'];
+    const requiredDocumentTypes = ['Valid Government ID / National ID'];
     if (isFourPs) {
       requiredDocumentTypes.push('Barangay Certificate of Residency or Indigency');
       if (hasSchoolAgedChildren) {
@@ -1091,8 +1091,23 @@ router.post('/me/submit', authorize('beneficiary'), async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Please select a valid category first.' });
     }
 
-    const uploadedDocumentTypes = new Set((beneficiary.Documents || []).map((document) => document.document_type));
-    const missingDocumentTypes = requiredDocumentTypes.filter((documentType) => !uploadedDocumentTypes.has(documentType));
+    const uploadedDocumentTypes = new Set((beneficiary.Documents || []).map((document) =>
+      String(document.document_type || '').trim().toLowerCase().replace(/\s+/g, ' ')
+    ));
+    const validIdAliases = [
+      'Valid Government ID / National ID',
+      'Valid Government ID/National ID',
+      'Valid ID',
+      'National ID',
+      'Valid Government ID',
+      'National ID Card',
+    ].map((documentType) => documentType.toLowerCase());
+    const missingDocumentTypes = requiredDocumentTypes.filter((documentType) => {
+      if (documentType === 'Valid Government ID / National ID') {
+        return !validIdAliases.some((alias) => uploadedDocumentTypes.has(alias));
+      }
+      return !uploadedDocumentTypes.has(documentType.toLowerCase());
+    });
     if (missingDocumentTypes.length > 0) {
       return res.status(400).json({
         success: false,

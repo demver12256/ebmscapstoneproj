@@ -14,6 +14,7 @@ import ApprovedBeneficiaryDashboard from '../components/ApprovedBeneficiaryDashb
 import InactiveBeneficiaryScreen from '../components/InactiveBeneficiaryScreen';
 import { usePagination } from '../hooks/usePagination';
 import Pagination from '../components/ui/Pagination';
+import { beneficiaryDocumentMatches, findBeneficiaryDocument, VALID_ID_DOCUMENT_LABEL } from '../utils/beneficiaryDocuments';
 
 export default function DashboardPage() {
   const { user } = useAuth();
@@ -204,10 +205,10 @@ export default function DashboardPage() {
       return;
     }
 
-    const allowedExtensions = ['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png'];
+    const allowedExtensions = ['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png', 'webp'];
     const extension = file.name.split('.').pop().toLowerCase();
     if (!allowedExtensions.includes(extension)) {
-      setError('Invalid file type. Only PDF, Word (DOC/DOCX), JPG, JPEG, and PNG are allowed.');
+      setError('Invalid file type. Only PDF, Word (DOC/DOCX), JPG, JPEG, PNG, and WEBP are allowed.');
       return;
     }
 
@@ -342,10 +343,7 @@ export default function DashboardPage() {
   const getRequiredFilesList = (cat, schoolChildrenAnswer = hasSchoolChildren) => {
     const normalizedCategory = String(cat || '').toLowerCase();
     const hasSchoolAgedChildren = schoolChildrenAnswer === true || schoolChildrenAnswer === 1 || schoolChildrenAnswer === '1';
-    const list = [
-      { name: 'Valid ID', required: true },
-      { name: 'National ID', required: true },
-    ];
+    const list = [{ name: VALID_ID_DOCUMENT_LABEL, required: true }];
     if (normalizedCategory.includes('4ps')) {
       list.push({ name: 'Barangay Certificate of Residency or Indigency', required: true });
       if (hasSchoolAgedChildren) {
@@ -362,9 +360,8 @@ export default function DashboardPage() {
   };
 
   const getMissingRequiredFiles = () => {
-    const uploadedTypes = new Set((beneficiary?.Documents || []).map((doc) => doc.document_type));
     return getRequiredFilesList(category)
-      .filter((document) => document.required && !uploadedTypes.has(document.name))
+      .filter((document) => document.required && !findBeneficiaryDocument(beneficiary?.Documents, document.name))
       .map((document) => document.name);
   };
 
@@ -389,7 +386,6 @@ export default function DashboardPage() {
     const isRejected = beneficiary?.status === 'Rejected';
     const docsUploaded = beneficiary?.Documents || [];
     const visibleSubmittedDocs = docsUploaded.filter((doc) => ![
-      'Valid Government ID / National ID',
       'PSA Birth Certificate',
       'PSA Birth Certificate (if needed)',
       'PSA Birth Certificate (proving 60+ years old)'
@@ -704,14 +700,14 @@ export default function DashboardPage() {
                 </div>
                 <div>
                   <h2 className="text-xl font-bold text-slate-900">Step 2: Upload Required Documents</h2>
-                  <p className="text-xs text-slate-500 mt-1">Upload each required document in PDF, Word, JPG, JPEG, or PNG format. Max size: 10MB each.</p>
+                  <p className="text-xs text-slate-500 mt-1">Upload each required document in PDF, Word, JPG, JPEG, PNG, or WEBP format. Max size: 10MB each.</p>
                 </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {getRequiredFilesList(category).map((reqDoc, idx) => {
-                  const uploaded = docsUploaded.find(d => d.document_type === reqDoc.name);
-                  const isInvalid = isRejected && beneficiary?.missing_documents && JSON.parse(beneficiary.missing_documents).includes(reqDoc.name);
+                  const uploaded = findBeneficiaryDocument(docsUploaded, reqDoc.name);
+                  const isInvalid = isRejected && beneficiary?.missing_documents && JSON.parse(beneficiary.missing_documents).some((missingType) => beneficiaryDocumentMatches(reqDoc.name, missingType));
 
                   return (
                     <div 
@@ -765,7 +761,7 @@ export default function DashboardPage() {
                           <label className="cursor-pointer block text-center border-2 border-dashed border-slate-300 hover:border-dswd-lightBlue rounded-xl p-4 bg-white transition hover:shadow-inner">
                             <input
                               type="file"
-                              accept="application/pdf,.pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.doc,.docx,image/jpeg,image/jpg,image/png,.jpg,.jpeg,.png"
+                              accept="application/pdf,.pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.doc,.docx,image/jpeg,image/jpg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
                               className="hidden"
                               onChange={(e) => handleFileUpload(e, reqDoc.name)}
                               disabled={uploadingDoc === reqDoc.name}
@@ -1347,7 +1343,7 @@ export default function DashboardPage() {
                   <h4 className="font-bold text-sm text-slate-900 uppercase tracking-wider mb-3">Submitted Documents</h4>
                   <div className="divide-y divide-slate-100 bg-slate-50 border border-slate-100 rounded-2xl p-4 space-y-2">
                   {getRequiredFilesList(selectedApp.category, selectedApp.has_school_aged_children).map((req, i) => {
-                      const file = selectedApp.Documents?.find(d => d.document_type === req.name);
+                      const file = findBeneficiaryDocument(selectedApp.Documents, req.name);
                       return (
                         <div key={i} className="py-2.5 flex items-center justify-between text-sm">
                           <div className="space-y-0.5">
