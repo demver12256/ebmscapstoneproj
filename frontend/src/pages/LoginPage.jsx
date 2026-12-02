@@ -150,7 +150,7 @@ const GoogleSignInButton = ({ onSuccess, onError }) => {
 
   const handleDownloadApk = () => {
     const downloadLink = document.createElement('a');
-    downloadLink.href = '/downloads/BeneAid.apk';
+    downloadLink.href = '/downloads/BeneAid.apk?v=2.3.1-20261203';
     downloadLink.download = 'BeneAid.apk';
     document.body.appendChild(downloadLink);
     downloadLink.click();
