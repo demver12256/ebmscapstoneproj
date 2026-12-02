@@ -1054,24 +1054,78 @@ export default function AnnouncementManagementPage() {
   };
 
   // Helper getters
-  const getProgramNames = (pIds) => {
-    if (!Array.isArray(pIds) || pIds.length === 0) return 'None';
+  const parseTargetValues = (input) => {
+    if (Array.isArray(input)) return input;
+    if (typeof input !== 'string') return input == null ? [] : [input];
 
-    const selectedValues = pIds.map((value) => String(value).trim().toLowerCase());
-    const selectedCategories = TARGET_CATEGORIES.filter((category) =>
-      selectedValues.includes(category.toLowerCase())
-    );
-
-    if (selectedCategories.length > 0) {
-      if (selectedCategories.length === TARGET_CATEGORIES.length) return 'All Beneficiaries';
-
-      const audienceLabels = {
-        '4Ps Household Beneficiaries': '4Ps Beneficiaries',
-        'Senior Citizens (Social Pension)': 'Senior Citizen Beneficiaries',
-        'Persons with Disabilities (PWD)': 'PWD Beneficiaries',
-      };
-      return selectedCategories.map((category) => audienceLabels[category] || category).join(', ');
+    try {
+      const parsed = JSON.parse(input);
+      if (Array.isArray(parsed)) return parsed;
+    } catch {
+      // Treat non-JSON strings as a single target label.
     }
+
+    return input.trim() ? [input.trim()] : [];
+  };
+
+  const resolveBeneficiaryCategory = (value) => {
+    const text = String(value || '').trim().toLowerCase();
+    if (!text) return null;
+
+    if (text.includes('4ps') || text.includes('pantawid') || /family development session|\bfds\b/.test(text)) {
+      return '4Ps Household Beneficiaries';
+    }
+    if (text.includes('senior') || text.includes('osca') || text.includes('pension')) {
+      return 'Senior Citizens (Social Pension)';
+    }
+    if (text.includes('pwd') || text.includes('disabil') || text.includes('pdao')) {
+      return 'Persons with Disabilities (PWD)';
+    }
+    return null;
+  };
+
+  const getBeneficiaryCategories = (announcement) => {
+    const rawTargets = [
+      ...parseTargetValues(announcement.target_categories),
+      ...parseTargetValues(announcement.target_programs),
+    ];
+    let categories = [...new Set(rawTargets.map(resolveBeneficiaryCategory).filter(Boolean))];
+
+    if (categories.length === 0) {
+      const selectedIds = new Set(parseTargetValues(announcement.target_programs).map((value) => String(value)));
+      categories = [...new Set(programs
+        .filter((program) => selectedIds.has(String(program.id)))
+        .map((program) => resolveBeneficiaryCategory(program.eligibility_category || program.category || program.name))
+        .filter(Boolean))];
+    }
+
+    if (categories.length === 0) {
+      const audienceText = [announcement.title, announcement.program, announcement.sector, announcement.message]
+        .filter(Boolean)
+        .join(' ');
+      const inferredCategory = resolveBeneficiaryCategory(audienceText);
+      if (inferredCategory) categories = [inferredCategory];
+    }
+
+    return TARGET_CATEGORIES.filter((category) => categories.includes(category));
+  };
+
+  const formatBeneficiaryCategories = (categories) => {
+    if (categories.length === TARGET_CATEGORIES.length) return 'All Beneficiaries';
+    const audienceLabels = {
+      '4Ps Household Beneficiaries': '4Ps Beneficiaries',
+      'Senior Citizens (Social Pension)': 'Senior Citizen Beneficiaries',
+      'Persons with Disabilities (PWD)': 'PWD Beneficiaries',
+    };
+    return categories.map((category) => audienceLabels[category] || category).join(', ');
+  };
+
+  const getProgramNames = (announcement) => {
+    const beneficiaryCategories = getBeneficiaryCategories(announcement);
+    if (beneficiaryCategories.length > 0) return formatBeneficiaryCategories(beneficiaryCategories);
+
+    const pIds = parseTargetValues(announcement.target_programs);
+    if (pIds.length === 0) return 'None';
 
     const selectedIds = new Set(pIds.map((value) => String(value)));
     const matchingPrograms = programs.filter((program) => selectedIds.has(String(program.id)));
@@ -1081,10 +1135,7 @@ export default function AnnouncementManagementPage() {
     return programNames.length > 0 ? programNames.join(', ') : pIds.join(', ');
   };
 
-  const isBeneficiaryCategoryTarget = (pIds) => Array.isArray(pIds)
-    && pIds.some((value) => TARGET_CATEGORIES.some((category) =>
-      category.toLowerCase() === String(value).trim().toLowerCase()
-    ));
+  const isBeneficiaryCategoryTarget = (announcement) => getBeneficiaryCategories(announcement).length > 0;
 
   const getBarangayNames = (bIdsInput) => {
     const bIds = parseBarangayIds(bIdsInput);
@@ -1409,10 +1460,10 @@ export default function AnnouncementManagementPage() {
                         <div className="space-y-1 text-xs">
                           <div>
                             <span className="font-semibold text-slate-400 block text-[10px] uppercase">
-                              {isBeneficiaryCategoryTarget(ann.target_programs) ? 'Beneficiaries:' : 'Programs:'}
+                              {isBeneficiaryCategoryTarget(ann) ? 'Beneficiaries:' : 'Programs:'}
                             </span>
                             <span className="inline-block bg-blue-50 text-blue-800 font-bold px-2 py-0.5 rounded-md border border-blue-200">
-                              {getProgramNames(ann.target_programs)}
+                              {getProgramNames(ann)}
                             </span>
                           </div>
                           <div>
