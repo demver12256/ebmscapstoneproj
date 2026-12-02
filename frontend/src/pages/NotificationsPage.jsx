@@ -32,8 +32,15 @@ export default function NotificationsPage() {
   const [viewMode, setViewMode] = useState('notifications'); // Open See All on the received notification inbox
 
   useEffect(() => {
-    if (location.state?.viewMode) setViewMode(location.state.viewMode);
-  }, [location.key, location.state?.viewMode]);
+    const requestedView = new URLSearchParams(location.search).get('view');
+    if (requestedView === 'received' || location.state?.viewMode === 'notifications') {
+      setViewMode('notifications');
+    } else if (requestedView === 'announcements' || location.state?.viewMode === 'announcements') {
+      setViewMode('announcements');
+    } else {
+      setViewMode('notifications');
+    }
+  }, [location.key, location.search, location.state?.viewMode]);
 
   const fetchAnnouncements = useCallback(async () => {
     setLoading(true);
