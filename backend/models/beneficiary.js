@@ -178,6 +178,17 @@ module.exports = (sequelize, DataTypes) => {
       tableName: 'beneficiaries',
       underscored: true,
       hooks: {
+        beforeValidate: (beneficiary) => {
+          // Optional unique identifiers must be NULL when omitted; MySQL treats
+          // an empty string as a real unique value and rejects later updates.
+          for (const field of ['national_id_number', 'psa_birth_cert_number']) {
+            const value = beneficiary.getDataValue(field);
+            if (typeof value === 'string') {
+              const normalized = value.trim();
+              beneficiary.setDataValue(field, normalized || null);
+            }
+          }
+        },
         // Auto-issue a QR pass once a beneficiary becomes Approved
         beforeSave: (beneficiary) => {
           if (beneficiary.status === 'Approved' && !beneficiary.qr_token) {

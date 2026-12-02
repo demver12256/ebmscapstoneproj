@@ -257,6 +257,15 @@ const connectDatabase = async () => {
   await ensureColumn('beneficiaries', 'extra_payout_accounts', 'TEXT NULL');
   await ensureColumn('beneficiaries', 'has_school_aged_children', 'TINYINT(1) NULL DEFAULT NULL');
 
+  // Normalize legacy empty optional unique IDs. MySQL allows many NULLs in a
+  // unique column, but treats repeated empty strings as duplicate identifiers.
+  try {
+    await sequelize.query("UPDATE beneficiaries SET national_id_number = NULL WHERE national_id_number IS NOT NULL AND TRIM(national_id_number) = ''");
+    await sequelize.query("UPDATE beneficiaries SET psa_birth_cert_number = NULL WHERE psa_birth_cert_number IS NOT NULL AND TRIM(psa_birth_cert_number) = ''");
+  } catch (err) {
+    console.warn('[DB Migration] Empty beneficiary ID normalization skipped:', err.message);
+  }
+
   try {
     // Ensure announcements.status ENUM supports staff approval workflow (pending_approval, rejected)
     await sequelize.query(

@@ -1809,7 +1809,7 @@ router.post('/applications/:id/approve', authorize('admin', 'staff', 'barangay',
     const currentYear = new Date().getFullYear();
     if (is4Ps) {
       // For 4Ps beneficiaries, their beneficiary number is their Household Number
-      customId = beneficiary.household_id_number || beneficiary.beneficiary_id_code || req.body.household_id_number;
+      customId = beneficiary.household_id_number || beneficiary.beneficiary_id_code || req.body?.household_id_number;
       if (customId) {
         const existingCode = await Beneficiary.findOne({
           where: {
@@ -1843,6 +1843,8 @@ router.post('/applications/:id/approve', authorize('admin', 'staff', 'barangay',
       approving_staff_id: req.user.id,
       rejection_reason: null,
       missing_documents: null,
+      national_id_number: beneficiary.national_id_number?.trim() || null,
+      psa_birth_cert_number: beneficiary.psa_birth_cert_number?.trim() || null,
       qr_token: qrToken,
       qr_generated_at: beneficiary.qr_generated_at || new Date(),
     };
