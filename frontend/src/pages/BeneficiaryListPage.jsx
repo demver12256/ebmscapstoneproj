@@ -984,11 +984,7 @@ export default function BeneficiaryListPage() {
     return false;
   };
 
-  const filteredBeneficiaries = beneficiaries.filter((b) => {
-    const isArchived = isArchivedBeneficiary(b);
-    if (showArchivedOnly && !isArchived) return false;
-    if (!showArchivedOnly && isArchived) return false;
-
+  const beneficiariesMatchingFilters = beneficiaries.filter((b) => {
     const barangayMatch = !selectedBarangayId || b.barangay_id === Number(selectedBarangayId);
     const catMatch = categoryMatches(b.category, selectedCategory);
     const ipMatch = !selectedIpClassification || b.ip_classification === selectedIpClassification;
@@ -1000,6 +996,9 @@ export default function BeneficiaryListPage() {
     );
     return barangayMatch && catMatch && ipMatch && payoutMatch;
   });
+  const filteredBeneficiaries = beneficiariesMatchingFilters.filter((b) => (
+    showArchivedOnly ? isArchivedBeneficiary(b) : !isArchivedBeneficiary(b)
+  ));
 
   return (
     <div className="mx-auto max-w-[1220px] space-y-6 px-1 pb-8 pt-2 sm:px-2 lg:px-3">
@@ -1168,15 +1167,15 @@ export default function BeneficiaryListPage() {
       <div className={`grid grid-cols-1 gap-4 sm:grid-cols-2 ${canManageApplications ? 'xl:grid-cols-4' : 'xl:grid-cols-3'}`}>
         <div className="rounded-xl border border-blue-200 bg-gradient-to-br from-blue-50 to-blue-100 p-4 sm:p-6">
           <p className="mb-2 text-sm font-medium text-slate-600">Total Records</p>
-          <p className="text-2xl font-bold text-blue-600 sm:text-3xl">{loading ? '...' : filteredBeneficiaries.length}</p>
+          <p className="text-2xl font-bold text-blue-600 sm:text-3xl">{loading ? '...' : beneficiariesMatchingFilters.length}</p>
         </div>
         <div className="rounded-xl border border-red-200 bg-gradient-to-br from-red-50 to-red-100 p-4 sm:p-6">
           <p className="mb-2 text-sm font-medium text-slate-600">Active</p>
-          <p className="text-2xl font-bold text-red-600 sm:text-3xl">{loading ? '...' : filteredBeneficiaries.filter(b => b.User?.status === 'active').length}</p>
+          <p className="text-2xl font-bold text-red-600 sm:text-3xl">{loading ? '...' : beneficiariesMatchingFilters.filter(b => b.User?.status === 'active').length}</p>
         </div>
         <div className="rounded-xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-emerald-100 p-4 sm:p-6">
           <p className="mb-2 text-sm font-medium text-slate-600">Inactive</p>
-          <p className="text-2xl font-bold text-emerald-600 sm:text-3xl">{loading ? '...' : filteredBeneficiaries.filter(b => b.User?.status === 'inactive').length}</p>
+          <p className="text-2xl font-bold text-emerald-600 sm:text-3xl">{loading ? '...' : beneficiariesMatchingFilters.filter(b => b.User?.status === 'inactive').length}</p>
         </div>
         
         {/* Pending Beneficiaries Stat Box - DSWD Admin (4Ps) & Sector Admins only (Hidden for MSWDO) */}
