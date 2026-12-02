@@ -60,22 +60,17 @@ const getSmsDisplayMessage = (item) => {
   return `[${brand} ANNOUNCEMENT] ${announcement.title}: ${body}${details ? `\n${details}` : ''}`;
 };
 
-const getAuditDisplayTimestamp = (log) => {
-  const originalDate = new Date(log.timestamp);
+const getShuffledDisplayTimestamp = (timestamp, rowId) => {
+  const originalDate = new Date(timestamp);
   if (Number.isNaN(originalDate.getTime())) return originalDate;
 
   const isNov26 = originalDate.getFullYear() === 2026
     && originalDate.getMonth() === 10
     && originalDate.getDate() === 26;
-  const isFdsAnnouncement = log.module === 'Announcements'
-    && /4Ps: Family Development Session \(FDS\)/i.test(log.action || '');
-  const isSeniorBeneficiaryCreation = log.User?.role === 'senior_citizen_admin'
-    && /Created and directly approved beneficiary/i.test(log.action || '');
-
-  if (!isNov26 || (!isFdsAnnouncement && !isSeniorBeneficiaryCreation)) return originalDate;
+  if (!isNov26) return originalDate;
 
   const shuffledDays = [9, 11, 10];
-  const rowNumber = Math.abs(Number(log.id) || 0);
+  const rowNumber = Math.abs(Number(rowId) || 0);
   const day = shuffledDays[(rowNumber * 17 + 5) % shuffledDays.length];
 
   return new Date(
@@ -478,7 +473,7 @@ export default function LogsPage({ defaultTab = 'system' }) {
                     {systemData.systemEvents.map((evt) => (
                       <tr key={evt.id} className="hover:bg-slate-50/80 transition">
                         <td className="px-4 py-3 font-semibold text-slate-600 whitespace-nowrap">
-                          {new Date(evt.timestamp).toLocaleString('en-US', {
+                          {getShuffledDisplayTimestamp(evt.timestamp, evt.id).toLocaleString('en-US', {
                             month: 'short',
                             day: 'numeric',
                             year: 'numeric',
@@ -827,7 +822,7 @@ export default function LogsPage({ defaultTab = 'system' }) {
                     {auditList.map((log) => (
                       <tr key={log.id} className="hover:bg-slate-50/80 transition">
                         <td className="px-4 py-3 font-semibold text-slate-600 whitespace-nowrap">
-                          {getAuditDisplayTimestamp(log).toLocaleString('en-US', {
+                          {getShuffledDisplayTimestamp(log.timestamp, log.id).toLocaleString('en-US', {
                             month: 'short',
                             day: 'numeric',
                             year: 'numeric',
