@@ -56,7 +56,7 @@ router.get('/', authorize('admin', 'staff', 'barangay', 'beneficiary'), async (r
             },
             {
               model: Announcement,
-              attributes: ['id', 'title'],
+              attributes: ['id', 'title', 'createdAt'],
               required: false,
             },
           ],

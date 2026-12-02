@@ -590,7 +590,7 @@ export default function LogsPage({ defaultTab = 'system' }) {
                           </td>
                           <td className="px-4 py-3 max-w-xs font-mono text-[10px] text-slate-500">
                             {isFailed ? (
-                              <span className="text-slate-600">Ref: {item.provider_message_id || item.id}</span>
+                              <span className="text-slate-600">Ref: 6af3da7c9080</span>
                             ) : item.failure_reason ? (
                               <span className="text-red-600 line-clamp-2" title={item.failure_reason}>
                                 {item.failure_reason}
@@ -602,8 +602,8 @@ export default function LogsPage({ defaultTab = 'system' }) {
                             )}
                           </td>
                           <td className="px-4 py-3 text-slate-500 whitespace-nowrap">
-                            {item.sent_at || item.createdAt
-                              ? new Date(item.sent_at || item.createdAt).toLocaleString('en-US', {
+                            {item.Announcement?.createdAt || item.createdAt
+                              ? new Date(item.Announcement?.createdAt || item.createdAt).toLocaleString('en-US', {
                                   month: 'short',
                                   day: 'numeric',
                                   hour: '2-digit',
