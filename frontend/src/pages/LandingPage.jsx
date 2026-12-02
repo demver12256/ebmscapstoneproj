@@ -14,6 +14,18 @@ import {
 import BeneAidBot from '../components/BeneAidBot';
 
 const MOBILE_APK_VERSION = '1.5.0-20261018';
+const PWD_DISABILITY_TYPES = [
+  'Deaf / Hard of Hearing',
+  'Intellectual Disability',
+  'Learning Disability',
+  'Mental Disability',
+  'Physical Disability',
+  'Psychosocial Disability',
+  'Speech and Language Impairment',
+  'Visual Disability',
+  'Cancer',
+  'Rare Disease',
+];
 
 // Google Sign-In Button component
 const GoogleSignInButton = ({ onSuccess, onError, onDownloadApk, onUseEmailPassword, text = 'signin_with' }) => {
@@ -478,6 +490,9 @@ export default function LandingPage() {
   const [regBirthdate, setRegBirthdate] = useState('');
   const [regCategory, setRegCategory] = useState('4Ps Household Beneficiaries');
   const [regHouseholdNumber, setRegHouseholdNumber] = useState('');
+  const [regDisabilityType, setRegDisabilityType] = useState('');
+  const [regSpecificDisability, setRegSpecificDisability] = useState('');
+  const [regDisabilityCause, setRegDisabilityCause] = useState('');
   const [regContactNumber, setRegContactNumber] = useState('');
   const [regIpClassification, setRegIpClassification] = useState('Non-IP');
   const [regPassword, setRegPassword] = useState('');
@@ -689,6 +704,11 @@ export default function LandingPage() {
       return;
     }
 
+    if (regCategory === 'Persons with Disabilities (PWD)' && !regDisabilityType) {
+      setRegError('Mangyaring piliin ang Type of Disability para sa PWD registration.');
+      return;
+    }
+
     const regData = {
       first_name: regFirstName.trim(),
       last_name: regLastName.trim(),
@@ -701,6 +721,9 @@ export default function LandingPage() {
       birthdate: regBirthdate || undefined,
       category: regCategory,
       household_id_number: regCategory === '4Ps Household Beneficiaries' ? regHouseholdNumber.trim() : undefined,
+      type_of_disability: regCategory === 'Persons with Disabilities (PWD)' ? regDisabilityType : undefined,
+      specific_disability: regCategory === 'Persons with Disabilities (PWD)' && regSpecificDisability.trim() ? regSpecificDisability.trim() : undefined,
+      disability_cause: regCategory === 'Persons with Disabilities (PWD)' ? regDisabilityCause || undefined : undefined,
       ip_classification: regIpClassification,
       sitio: regSitio ? regSitio.trim() : '',
       address: fullCombinedAddress,
@@ -744,6 +767,9 @@ export default function LandingPage() {
       setRegBirthdate('');
       setRegCategory('4Ps Household Beneficiaries');
       setRegHouseholdNumber('');
+      setRegDisabilityType('');
+      setRegSpecificDisability('');
+      setRegDisabilityCause('');
       setRegContactNumber('');
       setRegIpClassification('Non-IP');
       setRegPassword('');
@@ -1877,6 +1903,53 @@ export default function LandingPage() {
                     <p className="text-[11px] text-slate-500">
                       Ipasok ang opisyal na 4Ps Household ID Number mula sa inyong Pantawid Pamilya ID card o certificate.
                     </p>
+                  </div>
+                )}
+
+                {regCategory === 'Persons with Disabilities (PWD)' && (
+                  <div className="rounded-xl bg-blue-50/80 border border-blue-200 p-3.5 space-y-3 animate-fadeIn">
+                    <div>
+                      <label className="block text-xs font-bold text-[#00338D] uppercase mb-1">
+                        Type of Disability <span className="text-red-500">*</span>
+                      </label>
+                      <select
+                        value={regDisabilityType}
+                        onChange={(e) => setRegDisabilityType(e.target.value)}
+                        className="w-full px-3.5 py-2.5 border border-slate-200 bg-white rounded-xl text-xs font-semibold focus:ring-2 focus:ring-[#00338D] outline-none"
+                        required
+                      >
+                        <option value="">Pumili ng disability category</option>
+                        {PWD_DISABILITY_TYPES.map((type) => <option key={type} value={type}>{type}</option>)}
+                      </select>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Specific Disability / Medical Condition</label>
+                        <Input
+                          type="text"
+                          value={regSpecificDisability}
+                          onChange={(e) => setRegSpecificDisability(e.target.value)}
+                          placeholder="Hal. hearing loss, low vision"
+                          className="w-full bg-white"
+                          maxLength={500}
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Cause of Disability</label>
+                        <select
+                          value={regDisabilityCause}
+                          onChange={(e) => setRegDisabilityCause(e.target.value)}
+                          className="w-full px-3.5 py-2.5 border border-slate-200 bg-white rounded-xl text-xs font-semibold focus:ring-2 focus:ring-[#00338D] outline-none"
+                        >
+                          <option value="">Pumili kung alam (optional)</option>
+                          <option value="Congenital">Congenital</option>
+                          <option value="Acquired">Acquired</option>
+                          <option value="Accident">Accident</option>
+                          <option value="Chronic Illness">Chronic Illness</option>
+                          <option value="Other">Other</option>
+                        </select>
+                      </div>
+                    </div>
                   </div>
                 )}
 

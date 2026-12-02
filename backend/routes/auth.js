@@ -13,6 +13,18 @@ const { generateDummyContactNumber, generateDummyBirthdate, inferDummySex } = re
 const router = express.Router();
 const MAX_LOGIN_ATTEMPTS = 5;
 const LOGIN_LOCK_DURATION_MS = 15 * 60 * 1000;
+const PWD_DISABILITY_TYPES = [
+  'Deaf / Hard of Hearing',
+  'Intellectual Disability',
+  'Learning Disability',
+  'Mental Disability',
+  'Physical Disability',
+  'Psychosocial Disability',
+  'Speech and Language Impairment',
+  'Visual Disability',
+  'Cancer',
+  'Rare Disease',
+];
 
 function getActiveLoginLock(user) {
   if (!user?.login_locked_until) return null;
@@ -632,6 +644,9 @@ router.post('/register-beneficiary', async (req, res, next) => {
       sitio,
       address,
       household_id_number,
+      type_of_disability,
+      specific_disability,
+      disability_cause,
       otp_token,
     } = req.body;
 
@@ -680,6 +695,14 @@ router.post('/register-beneficiary', async (req, res, next) => {
     }
 
     const is4Ps = stdCategory.toLowerCase().includes('4ps');
+    const isPwd = stdCategory === 'Persons with Disabilities (PWD)';
+    const normalizedDisabilityType = type_of_disability ? String(type_of_disability).trim() : '';
+    if (isPwd && !PWD_DISABILITY_TYPES.includes(normalizedDisabilityType)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Pumili ng Type of Disability para sa PWD registration.',
+      });
+    }
     const trimmedHh = household_id_number ? String(household_id_number).trim() : null;
 
     if (is4Ps && !trimmedHh) {
@@ -767,6 +790,9 @@ router.post('/register-beneficiary', async (req, res, next) => {
       address: computedAddress || `${resolvedSitio}, Bongabong, Oriental Mindoro`,
       household_id_number: is4Ps ? trimmedHh : null,
       beneficiary_id_code: is4Ps ? trimmedHh : null,
+      type_of_disability: isPwd ? normalizedDisabilityType : null,
+      specific_disability: isPwd && specific_disability ? String(specific_disability).trim() : null,
+      disability_cause: isPwd && disability_cause ? String(disability_cause).trim() : null,
     });
 
     res.status(201).json({

@@ -42,6 +42,18 @@ module.exports = (sequelize, DataTypes) => {
         type: DataTypes.STRING,
         allowNull: true,
       },
+      type_of_disability: {
+        type: DataTypes.STRING(100),
+        allowNull: true,
+      },
+      specific_disability: {
+        type: DataTypes.TEXT,
+        allowNull: true,
+      },
+      disability_cause: {
+        type: DataTypes.STRING(100),
+        allowNull: true,
+      },
       has_school_aged_children: {
         type: DataTypes.BOOLEAN,
         allowNull: true,

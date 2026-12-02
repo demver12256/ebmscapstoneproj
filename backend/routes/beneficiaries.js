@@ -11,6 +11,25 @@ const QRCode = require('qrcode');
 const { fillBeneficiaryDummyDetails, generateDummyContactNumber, generateDummyBirthdate, inferDummySex } = require('../utils/dummyBeneficiaryData');
 const { populateAllBlankBeneficiaries } = require('../scripts/populate_blank_beneficiary_details');
 
+const PWD_DISABILITY_TYPES = [
+  'Deaf / Hard of Hearing',
+  'Intellectual Disability',
+  'Learning Disability',
+  'Mental Disability',
+  'Physical Disability',
+  'Psychosocial Disability',
+  'Speech and Language Impairment',
+  'Visual Disability',
+  'Cancer',
+  'Rare Disease',
+];
+const PWD_PRIVATE_FIELDS = ['type_of_disability', 'specific_disability', 'disability_cause'];
+const serializeBeneficiaryForRole = (beneficiary, role) => {
+  const data = beneficiary?.toJSON ? beneficiary.toJSON() : { ...beneficiary };
+  if (!isPwdRole(role)) PWD_PRIVATE_FIELDS.forEach((field) => delete data[field]);
+  return data;
+};
+
 // Helper to check if staff user is restricted by their assigned barangay
 const isBarangayRestricted = (reqUser, targetBarangayId) => {
   if (['staff', 'barangay', 'senior_citizen_staff', 'pwd_staff'].includes(reqUser?.role) && reqUser?.barangay_id) {
@@ -151,7 +170,7 @@ router.get('/', authorize('admin', 'staff', 'barangay', 'mswdo_admin', 'mswdo_st
       }
     }
 
-    res.json({ success: true, data: beneficiaries });
+    res.json({ success: true, data: beneficiaries.map((beneficiary) => serializeBeneficiaryForRole(beneficiary, req.user.role)) });
   } catch (error) {
     next(error);
   }
@@ -183,7 +202,10 @@ router.post('/', authorize('admin', 'staff', 'barangay', 'mswdo_admin', 'mswdo_s
       sitio,
       household_id_number,
       user_id,
-      ip_classification
+      ip_classification,
+      type_of_disability,
+      specific_disability,
+      disability_cause
     } = req.body;
 
     if (!first_name || !last_name) {
@@ -195,6 +217,11 @@ router.post('/', authorize('admin', 'staff', 'barangay', 'mswdo_admin', 'mswdo_s
       isPwdRole(req.user.role) ? 'Persons with Disabilities (PWD)' :
       '4Ps Household Beneficiaries'
     );
+    const isPwdBeneficiary = /pwd|disabilit/i.test(normalizedCategory);
+    const normalizedDisabilityType = type_of_disability ? String(type_of_disability).trim() : '';
+    if (isPwdBeneficiary && normalizedDisabilityType && !PWD_DISABILITY_TYPES.includes(normalizedDisabilityType)) {
+      return res.status(400).json({ success: false, message: 'Invalid PWD disability category.' });
+    }
     const is4Ps = normalizedCategory.toLowerCase().includes('4ps');
     const currentYear = new Date().getFullYear();
     let customId;
@@ -264,6 +291,9 @@ router.post('/', authorize('admin', 'staff', 'barangay', 'mswdo_admin', 'mswdo_s
       status: 'Approved',
       household_id_number: is4Ps ? customId : null,
       beneficiary_id_code: customId,
+      type_of_disability: isPwdBeneficiary ? normalizedDisabilityType || null : null,
+      specific_disability: isPwdBeneficiary && specific_disability ? String(specific_disability).trim() : null,
+      disability_cause: isPwdBeneficiary && disability_cause ? String(disability_cause).trim() : null,
       approval_date: new Date(),
       approved_at: new Date(),
       approving_staff_id: req.user.id,
@@ -350,7 +380,7 @@ router.get('/applications', authorize('admin', 'staff', 'barangay', 'senior_citi
       include: [Barangay, User, { model: BeneficiaryDocument, as: 'Documents' }],
       order: [['updated_at', 'DESC']]
     });
-    res.json({ success: true, data: applications });
+    res.json({ success: true, data: applications.map((beneficiary) => serializeBeneficiaryForRole(beneficiary, req.user.role)) });
   } catch (error) {
     next(error);
   }
@@ -1211,7 +1241,7 @@ router.get('/:id', authorize('admin', 'staff', 'barangay', 'beneficiary', 'mswdo
       }
     }
 
-    res.json({ success: true, data: beneficiary });
+    res.json({ success: true, data: serializeBeneficiaryForRole(beneficiary, req.user.role) });
   } catch (error) {
     next(error);
   }
@@ -2114,6 +2144,30 @@ router.put('/:id', authorize('admin', 'staff', 'barangay', 'mswdo_admin', 'mswdo
     }
 
     const { status, inactivation_reason, ...otherUpdates } = req.body;
+    const disabilityFields = ['type_of_disability', 'specific_disability', 'disability_cause'];
+    if (disabilityFields.some((field) => Object.prototype.hasOwnProperty.call(otherUpdates, field))) {
+      if (!isPwdRole(req.user.role) && req.user.role !== 'admin') {
+        return res.status(403).json({ success: false, message: 'Only PWD Admin/Staff can update disability details.' });
+      }
+      if (!/pwd|disabilit/i.test(String(beneficiary.category || ''))) {
+        return res.status(400).json({ success: false, message: 'Disability details can only be saved for a PWD beneficiary.' });
+      }
+      const nextType = otherUpdates.type_of_disability === undefined
+        ? beneficiary.type_of_disability
+        : String(otherUpdates.type_of_disability || '').trim();
+      if (!PWD_DISABILITY_TYPES.includes(nextType)) {
+        return res.status(400).json({ success: false, message: 'Select a valid Type of Disability before saving.' });
+      }
+      for (const field of disabilityFields) {
+        if (otherUpdates[field] !== undefined) {
+          const cleanValue = String(otherUpdates[field] || '').trim();
+          if (field === 'specific_disability' && cleanValue.length > 500) {
+            return res.status(400).json({ success: false, message: 'Specific disability details must be 500 characters or fewer.' });
+          }
+          otherUpdates[field] = cleanValue || null;
+        }
+      }
+    }
 
     // If status is 'active' or 'inactive', update the beneficiary's User status and inactive_reason
     if (status && (status === 'active' || status === 'inactive')) {

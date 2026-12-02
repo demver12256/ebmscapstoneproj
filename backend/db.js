@@ -256,6 +256,9 @@ const connectDatabase = async () => {
   await ensureColumn('beneficiaries', 'account_verified_at', 'DATETIME NULL');
   await ensureColumn('beneficiaries', 'extra_payout_accounts', 'TEXT NULL');
   await ensureColumn('beneficiaries', 'has_school_aged_children', 'TINYINT(1) NULL DEFAULT NULL');
+  await ensureColumn('beneficiaries', 'type_of_disability', 'VARCHAR(100) NULL');
+  await ensureColumn('beneficiaries', 'specific_disability', 'TEXT NULL');
+  await ensureColumn('beneficiaries', 'disability_cause', 'VARCHAR(100) NULL');
 
   // Normalize legacy empty optional unique IDs. MySQL allows many NULLs in a
   // unique column, but treats repeated empty strings as duplicate identifiers.

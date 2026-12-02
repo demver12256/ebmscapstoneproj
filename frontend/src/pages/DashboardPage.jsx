@@ -515,6 +515,16 @@ export default function DashboardPage() {
               <div className="grid grid-cols-2 gap-y-2 gap-x-4 text-sm">
                 <span className="text-slate-500">Selected Category:</span>
                 <span className="font-medium text-slate-800">{category}</span>
+                {String(category || beneficiary?.category || '').toLowerCase().includes('pwd') && (
+                  <>
+                    <span className="text-slate-500">Type of Disability:</span>
+                    <span className="font-medium text-slate-800">{beneficiary?.type_of_disability || 'Not provided'}</span>
+                    <span className="text-slate-500">Specific Condition:</span>
+                    <span className="font-medium text-slate-800">{beneficiary?.specific_disability || 'Not provided'}</span>
+                    <span className="text-slate-500">Cause:</span>
+                    <span className="font-medium text-slate-800">{beneficiary?.disability_cause || 'Not provided'}</span>
+                  </>
+                )}
               </div>
               
               <div className="space-y-2">

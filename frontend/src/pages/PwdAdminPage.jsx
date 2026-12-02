@@ -19,6 +19,19 @@ import {
   interventionApi 
 } from '../services/api';
 
+const PWD_DISABILITY_TYPES = [
+  'Deaf / Hard of Hearing',
+  'Intellectual Disability',
+  'Learning Disability',
+  'Mental Disability',
+  'Physical Disability',
+  'Psychosocial Disability',
+  'Speech and Language Impairment',
+  'Visual Disability',
+  'Cancer',
+  'Rare Disease',
+];
+
 export default function PwdAdminPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -50,6 +63,10 @@ export default function PwdAdminPage() {
 
   // Selected beneficiary for profile modal
   const [viewingBeneficiary, setViewingBeneficiary] = useState(null);
+  const [editingDisabilityDetails, setEditingDisabilityDetails] = useState(false);
+  const [savingDisabilityDetails, setSavingDisabilityDetails] = useState(false);
+  const [disabilityDetailsMessage, setDisabilityDetailsMessage] = useState(null);
+  const [disabilityDetailsForm, setDisabilityDetailsForm] = useState({ type_of_disability: '', specific_disability: '', disability_cause: '' });
   const [activeModalTab, setActiveModalTab] = useState('overview'); // 'overview' | 'attendance' | 'rfid'
   const [attendanceRecords, setAttendanceRecords] = useState([]);
   const [loadingAttendance, setLoadingAttendance] = useState(false);
@@ -209,6 +226,11 @@ export default function PwdAdminPage() {
         return false;
       }
 
+      // Disability category filter
+      if (selectedDisabilityType !== 'all' && b.type_of_disability !== selectedDisabilityType) {
+        return false;
+      }
+
       return true;
     });
   }, [beneficiaries, searchQuery, selectedBarangay, selectedIpClassification, selectedPayout, selectedDisabilityType]);
@@ -251,6 +273,9 @@ export default function PwdAdminPage() {
         'Sex': b.sex || '—',
         'Birthdate': b.birthdate || '—',
         'Barangay': brgy ? brgy.barangay_name : '—',
+        'Type of Disability': b.type_of_disability || 'Not provided',
+        'Specific Disability / Medical Condition': b.specific_disability || 'Not provided',
+        'Cause of Disability': b.disability_cause || 'Not provided',
         'IP Classification': b.ip_classification || 'Non-IP',
         'Contact Number': b.contact_number || '—',
         'RFID Number': b.RFID_number || '—',
@@ -276,6 +301,13 @@ export default function PwdAdminPage() {
   // Open Beneficiary Profile Modal
   const handleOpenBeneficiary = async (b) => {
     setViewingBeneficiary(b);
+    setEditingDisabilityDetails(false);
+    setDisabilityDetailsMessage(null);
+    setDisabilityDetailsForm({
+      type_of_disability: b.type_of_disability || '',
+      specific_disability: b.specific_disability || '',
+      disability_cause: b.disability_cause || '',
+    });
     setRfidInput(b.RFID_number || '');
     setRfidMessage(null);
     setActiveModalTab('overview');
@@ -289,6 +321,37 @@ export default function PwdAdminPage() {
       setAttendanceRecords([]);
     } finally {
       setLoadingAttendance(false);
+    }
+  };
+
+  const handleSaveDisabilityDetails = async () => {
+    if (!viewingBeneficiary || !disabilityDetailsForm.type_of_disability) {
+      setDisabilityDetailsMessage({ type: 'error', text: 'Pumili muna ng Type of Disability.' });
+      return;
+    }
+    setSavingDisabilityDetails(true);
+    setDisabilityDetailsMessage(null);
+    const updates = {
+      type_of_disability: disabilityDetailsForm.type_of_disability,
+      specific_disability: disabilityDetailsForm.specific_disability.trim() || null,
+      disability_cause: disabilityDetailsForm.disability_cause || null,
+    };
+    try {
+      const response = await beneficiaryApi.update(viewingBeneficiary.id, updates);
+      const savedRecord = response.data?.data || updates;
+      setBeneficiaries(prev => prev.map(item => item.id === viewingBeneficiary.id ? { ...item, ...savedRecord } : item));
+      setViewingBeneficiary(prev => ({ ...prev, ...savedRecord }));
+      setDisabilityDetailsForm({
+        type_of_disability: savedRecord.type_of_disability || updates.type_of_disability,
+        specific_disability: savedRecord.specific_disability || '',
+        disability_cause: savedRecord.disability_cause || '',
+      });
+      setEditingDisabilityDetails(false);
+      setDisabilityDetailsMessage({ type: 'success', text: 'PWD category and details saved.' });
+    } catch (err) {
+      setDisabilityDetailsMessage({ type: 'error', text: err.response?.data?.message || 'Could not save PWD details.' });
+    } finally {
+      setSavingDisabilityDetails(false);
     }
   };
 
@@ -687,6 +750,20 @@ export default function PwdAdminPage() {
                 </select>
               </div>
 
+              {/* PWD Category Filter */}
+              <div>
+                <select
+                  value={selectedDisabilityType}
+                  onChange={(e) => { setSelectedDisabilityType(e.target.value); setCurrentPage(1); }}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-amber-500 focus:outline-none bg-white text-slate-700"
+                >
+                  <option value="all">All PWD Categories</option>
+                  {PWD_DISABILITY_TYPES.map(type => (
+                    <option key={type} value={type}>{type}</option>
+                  ))}
+                </select>
+              </div>
+
               {/* IP Classification Filter */}
               <div>
                 <select
@@ -707,13 +784,14 @@ export default function PwdAdminPage() {
             <div className="flex items-center justify-between text-xs text-slate-500 pt-1 border-t border-slate-100">
               <div className="flex items-center gap-2">
                 <span>Showing <strong>{filteredBeneficiaries.length}</strong> PWD beneficiaries</span>
-                {(searchQuery || selectedBarangay || selectedIpClassification || selectedPayout) && (
+                {(searchQuery || selectedBarangay || selectedIpClassification || selectedPayout || selectedDisabilityType !== 'all') && (
                   <button
                     onClick={() => {
                       setSearchQuery('');
                       setSelectedBarangay('');
                       setSelectedIpClassification('');
                       setSelectedPayout('');
+                      setSelectedDisabilityType('all');
                       setCurrentPage(1);
                     }}
                     className="text-amber-600 hover:underline font-semibold ml-2"
@@ -776,6 +854,9 @@ export default function PwdAdminPage() {
                                   <span>{b.sex || '—'}</span>
                                   <span>•</span>
                                   <span className="text-amber-700 font-semibold">{b.category}</span>
+                                </div>
+                                <div className="text-[11px] text-amber-800 font-semibold mt-1">
+                                  PWD Category: {b.type_of_disability || 'Not provided'}
                                 </div>
                               </div>
                             </div>
@@ -970,6 +1051,7 @@ export default function PwdAdminPage() {
                     <tr>
                       <th className="px-4 py-3">Applicant Name</th>
                       <th className="px-4 py-3">Barangay</th>
+                      <th className="px-4 py-3">PWD Category</th>
                       <th className="px-4 py-3">Attached Medical Docs</th>
                       <th className="px-4 py-3">Application Status</th>
                       <th className="px-4 py-3 text-right">Review Action</th>
@@ -989,6 +1071,10 @@ export default function PwdAdminPage() {
                           <td className="px-4 py-3">
                             <span className="font-semibold text-slate-700">{brgy ? brgy.barangay_name : 'Bongabong'}</span>
                             <div className="text-[10px] text-slate-400">{app.ip_classification || 'Non-IP'}</div>
+                          </td>
+                          <td className="px-4 py-3">
+                            <span className="font-semibold text-amber-800">{app.type_of_disability || 'Not provided'}</span>
+                            {app.specific_disability && <div className="text-[10px] text-slate-500 mt-0.5">{app.specific_disability}</div>}
                           </td>
                           <td className="px-4 py-3">
                             <span className="inline-flex items-center gap-1 font-semibold text-amber-700">
@@ -1214,6 +1300,85 @@ export default function PwdAdminPage() {
                       <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Statutory Status</span>
                       <p className="font-semibold text-emerald-700 mt-0.5">RA 7277 / RA 10754 Verified</p>
                     </div>
+                  </div>
+
+                  <div className="border border-amber-200 rounded-xl p-4 bg-amber-50/60">
+                    <div className="flex items-center justify-between gap-3 mb-3">
+                      <h4 className="text-[10px] font-bold uppercase tracking-wider text-amber-800">PWD Category & Disability Details</h4>
+                      {!editingDisabilityDetails ? (
+                        <button
+                          type="button"
+                          onClick={() => { setDisabilityDetailsMessage(null); setEditingDisabilityDetails(true); }}
+                          className="text-[11px] font-bold text-amber-800 hover:underline"
+                        >
+                          Edit details
+                        </button>
+                      ) : (
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => { setEditingDisabilityDetails(false); setDisabilityDetailsMessage(null); }}
+                            className="text-[11px] font-semibold text-slate-500 hover:underline"
+                          >Cancel</button>
+                          <button
+                            type="button"
+                            onClick={handleSaveDisabilityDetails}
+                            disabled={savingDisabilityDetails}
+                            className="text-[11px] font-bold text-amber-800 hover:underline disabled:opacity-50"
+                          >{savingDisabilityDetails ? 'Saving...' : 'Save'}</button>
+                        </div>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Type of Disability</span>
+                        {editingDisabilityDetails ? (
+                          <select
+                            value={disabilityDetailsForm.type_of_disability}
+                            onChange={(e) => setDisabilityDetailsForm(prev => ({ ...prev, type_of_disability: e.target.value }))}
+                            className="mt-1 w-full px-2.5 py-2 rounded-lg border border-amber-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-amber-400"
+                          >
+                            <option value="">Select disability category</option>
+                            {PWD_DISABILITY_TYPES.map(type => <option key={type} value={type}>{type}</option>)}
+                          </select>
+                        ) : <p className="font-semibold text-slate-900 mt-0.5">{viewingBeneficiary.type_of_disability || 'Not provided'}</p>}
+                      </div>
+                      <div>
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Specific Disability / Medical Condition</span>
+                        {editingDisabilityDetails ? (
+                          <input
+                            type="text"
+                            maxLength={500}
+                            value={disabilityDetailsForm.specific_disability}
+                            onChange={(e) => setDisabilityDetailsForm(prev => ({ ...prev, specific_disability: e.target.value }))}
+                            placeholder="Optional details"
+                            className="mt-1 w-full px-2.5 py-2 rounded-lg border border-amber-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-amber-400"
+                          />
+                        ) : <p className="font-semibold text-slate-900 mt-0.5">{viewingBeneficiary.specific_disability || 'Not provided'}</p>}
+                      </div>
+                      <div>
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Cause of Disability</span>
+                        {editingDisabilityDetails ? (
+                          <select
+                            value={disabilityDetailsForm.disability_cause}
+                            onChange={(e) => setDisabilityDetailsForm(prev => ({ ...prev, disability_cause: e.target.value }))}
+                            className="mt-1 w-full px-2.5 py-2 rounded-lg border border-amber-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-amber-400"
+                          >
+                            <option value="">Not specified</option>
+                            <option value="Congenital">Congenital</option>
+                            <option value="Acquired">Acquired</option>
+                            <option value="Accident">Accident</option>
+                            <option value="Chronic Illness">Chronic Illness</option>
+                            <option value="Other">Other</option>
+                          </select>
+                        ) : <p className="font-semibold text-slate-900 mt-0.5">{viewingBeneficiary.disability_cause || 'Not provided'}</p>}
+                      </div>
+                    </div>
+                    {disabilityDetailsMessage && (
+                      <div className={`mt-3 p-2 rounded-lg text-[11px] font-semibold ${disabilityDetailsMessage.type === 'success' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}`}>
+                        {disabilityDetailsMessage.text}
+                      </div>
+                    )}
                   </div>
 
                   <div className="border border-slate-200 rounded-xl p-4 bg-white space-y-2">
