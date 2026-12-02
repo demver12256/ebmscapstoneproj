@@ -26,7 +26,7 @@ const PWD_DISABILITY_TYPES = [
 const PWD_PRIVATE_FIELDS = ['type_of_disability', 'specific_disability', 'disability_cause'];
 const serializeBeneficiaryForRole = (beneficiary, role) => {
   const data = beneficiary?.toJSON ? beneficiary.toJSON() : { ...beneficiary };
-  if (!isPwdRole(role)) PWD_PRIVATE_FIELDS.forEach((field) => delete data[field]);
+  if (!isPwdRole(role) && role !== 'admin') PWD_PRIVATE_FIELDS.forEach((field) => delete data[field]);
   return data;
 };
 

@@ -17,6 +17,19 @@ import { beneficiaryApi, barangayApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { findBeneficiaryDocument, VALID_ID_DOCUMENT_LABEL } from '../utils/beneficiaryDocuments';
 
+const PWD_DISABILITY_TYPES = [
+  'Deaf / Hard of Hearing',
+  'Intellectual Disability',
+  'Learning Disability',
+  'Mental Disability',
+  'Physical Disability',
+  'Psychosocial Disability',
+  'Speech and Language Impairment',
+  'Visual Disability',
+  'Cancer',
+  'Rare Disease',
+];
+
 export default function BeneficiaryListPage() {
   const { user } = useAuth();
   const location = useLocation();
@@ -473,6 +486,11 @@ export default function BeneficiaryListPage() {
       payout_provider: beneficiary.payout_provider || '',
       payout_account_number: beneficiary.payout_account_number || '',
       payout_account_name: beneficiary.payout_account_name || '',
+      ...(/pwd|disabilit/i.test(String(beneficiary.category || '')) ? {
+        type_of_disability: beneficiary.type_of_disability || '',
+        specific_disability: beneficiary.specific_disability || '',
+        disability_cause: beneficiary.disability_cause || '',
+      } : {}),
     });
     setEditError(null);
     setEditSuccess(null);
@@ -492,6 +510,12 @@ export default function BeneficiaryListPage() {
     try {
       const perm = getRfidPermission(editingBeneficiary);
       const is4Ps = editingBeneficiary.category?.toLowerCase().includes('4ps');
+      const isPwd = /pwd|disabilit/i.test(String(editingBeneficiary.category || ''));
+      if (isPwd && !editFormData.type_of_disability) {
+        setEditError('Pumili muna ng Type of Disability para sa PWD beneficiary.');
+        setEditLoading(false);
+        return;
+      }
       const cleanHh = editFormData.household_id_number ? editFormData.household_id_number.trim() : null;
       const cleanSitio = editFormData.sitio ? editFormData.sitio.trim() : null;
 
@@ -507,7 +531,8 @@ export default function BeneficiaryListPage() {
         delete payload.RFID_number;
       }
 
-      await beneficiaryApi.update(editingBeneficiary.id, payload);
+      const updateResponse = await beneficiaryApi.update(editingBeneficiary.id, payload);
+      const savedDisabilityDetails = updateResponse.data?.data || {};
       
       setBeneficiaries(
         beneficiaries.map((b) =>
@@ -517,6 +542,9 @@ export default function BeneficiaryListPage() {
                 household_id_number: cleanHh,
                 beneficiary_id_code: is4Ps && cleanHh ? cleanHh : b.beneficiary_id_code,
                 sitio: cleanSitio,
+                type_of_disability: savedDisabilityDetails.type_of_disability ?? payload.type_of_disability ?? b.type_of_disability,
+                specific_disability: savedDisabilityDetails.specific_disability ?? payload.specific_disability ?? b.specific_disability,
+                disability_cause: savedDisabilityDetails.disability_cause ?? payload.disability_cause ?? b.disability_cause,
                 RFID_number: payload.RFID_number !== undefined ? payload.RFID_number : b.RFID_number,
                 inactivation_reason: payload.inactivation_reason,
                 User: { ...b.User, status: payload.status }
@@ -2651,6 +2679,52 @@ export default function BeneficiaryListPage() {
               </div>
 
               <form onSubmit={handleSaveEdit} className="space-y-4">
+                {/pwd|disabilit/i.test(String(editingBeneficiary.category || '')) && (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 space-y-3">
+                    <h3 className="text-sm font-bold text-amber-900">PWD Category & Disability Details</h3>
+                    <div>
+                      <label className="block text-sm font-semibold text-slate-700 mb-1">
+                        Type of Disability <span className="text-red-500">*</span>
+                      </label>
+                      <select
+                        value={editFormData.type_of_disability || ''}
+                        onChange={(e) => setEditFormData(prev => ({ ...prev, type_of_disability: e.target.value }))}
+                        className="w-full px-4 py-2 border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
+                        required
+                      >
+                        <option value="">Select disability category</option>
+                        {PWD_DISABILITY_TYPES.map(type => <option key={type} value={type}>{type}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-sm font-semibold text-slate-700 mb-1">Specific Disability / Medical Condition</label>
+                      <input
+                        type="text"
+                        maxLength={500}
+                        value={editFormData.specific_disability || ''}
+                        onChange={(e) => setEditFormData(prev => ({ ...prev, specific_disability: e.target.value }))}
+                        placeholder="Optional details"
+                        className="w-full px-4 py-2 border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-semibold text-slate-700 mb-1">Cause of Disability</label>
+                      <select
+                        value={editFormData.disability_cause || ''}
+                        onChange={(e) => setEditFormData(prev => ({ ...prev, disability_cause: e.target.value }))}
+                        className="w-full px-4 py-2 border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
+                      >
+                        <option value="">Not specified</option>
+                        <option value="Congenital">Congenital</option>
+                        <option value="Acquired">Acquired</option>
+                        <option value="Accident">Accident</option>
+                        <option value="Chronic Illness">Chronic Illness</option>
+                        <option value="Other">Other</option>
+                      </select>
+                    </div>
+                  </div>
+                )}
+
                 {/* Editable Household ID Number */}
                 <div>
                   <label className="block text-sm font-semibold text-slate-700 mb-1 flex items-center justify-between">
