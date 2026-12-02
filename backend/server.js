@@ -6,6 +6,7 @@ const cors = require('cors');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const bodyParser = require('body-parser');
+const compression = require('compression');
 
 const { connectDatabase, User } = require('./db');
 const { Op } = require('sequelize');
@@ -84,6 +85,8 @@ app.use(
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   })
 );
+// Compress larger JSON/API responses to reduce download time on slower connections.
+app.use(compression({ threshold: '1kb' }));
 app.use(bodyParser.json({ limit: '10mb' }));
 app.use(bodyParser.urlencoded({ extended: true }));
 const { initFileStorageTable, serveUploadedFileFallback } = require('./utils/fileStorage');
