@@ -40,8 +40,6 @@ export default function DashboardPage() {
   const [beneficiary, setBeneficiary] = useState(null);
   const [barangays, setBarangays] = useState([]);
   const [category, setCategory] = useState('');
-  const [nationalId, setNationalId] = useState('');
-  const [psaBirthCert, setPsaBirthCert] = useState('');
   const [contactNumber, setContactNumber] = useState('');
   const [address, setAddress] = useState('');
   const [sitio, setSitio] = useState('');
@@ -49,7 +47,7 @@ export default function DashboardPage() {
   const [sex, setSex] = useState('Male');
   const [birthdate, setBirthdate] = useState('');
   const [civilStatus, setCivilStatus] = useState('Single');
-  const [hasSchoolChildren, setHasSchoolChildren] = useState(false);
+  const [hasSchoolChildren, setHasSchoolChildren] = useState(null);
   const [uploadingDoc, setUploadingDoc] = useState(null);
   const [profileSaved, setProfileSaved] = useState(false);
   const [actionSuccess, setActionSuccess] = useState(null);
@@ -106,8 +104,6 @@ export default function DashboardPage() {
         const b = res.data.data;
         setBeneficiary(b);
         setCategory(b.category || '');
-        setNationalId(b.national_id_number || '');
-        setPsaBirthCert(b.psa_birth_cert_number || '');
         setContactNumber(b.contact_number || '');
         setAddress(b.address || '');
         setSitio(b.sitio || '');
@@ -115,6 +111,11 @@ export default function DashboardPage() {
         setSex(b.sex || 'Male');
         setBirthdate(b.birthdate || '');
         setCivilStatus(b.civil_status || 'Single');
+        setHasSchoolChildren(
+          b.has_school_aged_children == null
+            ? null
+            : b.has_school_aged_children === true || b.has_school_aged_children === 1 || b.has_school_aged_children === '1'
+        );
       }
     } catch (err) {
       setError(err.message || 'Unable to load beneficiary details');
@@ -145,8 +146,7 @@ export default function DashboardPage() {
             sitio,
             barangay_id: barangayId,
             contact_number: contactNumber,
-            national_id_number: nationalId,
-            psa_birth_cert_number: psaBirthCert
+            has_school_aged_children: hasSchoolChildren
           });
         } catch (err) {
           // Silent fail for auto-save - don't show error to user
@@ -156,7 +156,7 @@ export default function DashboardPage() {
     }, 2000); // Save 2 seconds after user stops typing
 
     return () => clearTimeout(autoSaveTimer);
-  }, [category, sex, birthdate, civilStatus, address, sitio, barangayId, contactNumber, nationalId, psaBirthCert, beneficiary, user?.role]);
+  }, [category, sex, birthdate, civilStatus, address, sitio, barangayId, contactNumber, hasSchoolChildren, beneficiary, user?.role]);
 
   const handleSaveProfile = async (e) => {
     e.preventDefault();
@@ -164,8 +164,8 @@ export default function DashboardPage() {
     setProfileSaved(false);
     setActionSuccess(null);
 
-    if (!category || !nationalId) {
-      setError('Category and National ID number are required.');
+    if (!category) {
+      setError('Please select a valid beneficiary category.');
       return;
     }
 
@@ -180,8 +180,7 @@ export default function DashboardPage() {
         sitio,
         barangay_id: barangayId,
         contact_number: contactNumber,
-        national_id_number: nationalId,
-        psa_birth_cert_number: psaBirthCert
+        has_school_aged_children: hasSchoolChildren
       });
       setProfileSaved(true);
       setActionSuccess('Application profile details saved successfully.');
@@ -248,6 +247,16 @@ export default function DashboardPage() {
   const handleSubmitApplication = async () => {
     setError(null);
     setActionSuccess(null);
+    if (category.toLowerCase().includes('4ps') && hasSchoolChildren === null) {
+      setError('Please indicate whether your household has school-aged children before submitting.');
+      return;
+    }
+    const missingDocuments = getMissingRequiredFiles();
+    if (missingDocuments.length > 0) {
+      setError(`Upload all required documents before submitting: ${missingDocuments.join(', ')}.`);
+      return;
+    }
+
     try {
       setLoading(true);
       await beneficiaryApi.submitApplication({ has_school_aged_children: hasSchoolChildren });
@@ -330,47 +339,33 @@ export default function DashboardPage() {
     }
   };
 
-  const checkUploadsComplete = () => {
-    if (!beneficiary) return false;
-    const docs = beneficiary.Documents || [];
-    const uploadedTypes = docs.map(d => d.document_type);
-
-    const required = ['Valid Government ID / National ID'];
-    if (category.includes('4Ps')) {
-      required.push('PSA Birth Certificate');
-      required.push('Barangay Certificate of Residency or Indigency');
-      if (hasSchoolChildren) {
-        required.push('Certificate of Enrollment');
-      }
-    } else if (category.includes('Senior')) {
-      required.push('Social Pension Application Form');
-    } else if (category.includes('PWD') || category.includes('Disabilit')) {
-      required.push('Medical Certificate');
-      required.push('PWD Application Form');
-    }
-
-    return required.every(t => uploadedTypes.includes(t));
-  };
-
-  const getRequiredFilesList = (cat) => {
-    const list = [
-      { name: 'Valid Government ID / National ID', required: true }
-    ];
-    if (cat.includes('4Ps')) {
-      list.push({ name: 'PSA Birth Certificate', required: true });
+  const getRequiredFilesList = (cat, schoolChildrenAnswer = hasSchoolChildren) => {
+    const normalizedCategory = String(cat || '').toLowerCase();
+    const hasSchoolAgedChildren = schoolChildrenAnswer === true || schoolChildrenAnswer === 1 || schoolChildrenAnswer === '1';
+    const list = [];
+    if (normalizedCategory.includes('4ps')) {
       list.push({ name: 'Barangay Certificate of Residency or Indigency', required: true });
-      list.push({ name: 'Certificate of Enrollment', required: hasSchoolChildren });
-    } else if (cat.includes('Senior')) {
+      if (hasSchoolAgedChildren) {
+        list.push({ name: 'Certificate of Enrollment', required: true });
+      }
+    } else if (normalizedCategory.includes('senior')) {
       list.push({ name: 'Social Pension Application Form', required: true });
       list.push({ name: 'OSCA ID (optional if available)', required: false });
-      list.push({ name: 'PSA Birth Certificate (if needed)', required: false });
-    } else if (cat.includes('PWD') || cat.includes('Disabilit')) {
+    } else if (normalizedCategory.includes('pwd') || normalizedCategory.includes('disabilit')) {
       list.push({ name: 'Medical Certificate', required: true });
       list.push({ name: 'PWD Application Form', required: true });
-      list.push({ name: 'PSA Birth Certificate (if needed)', required: false });
     }
     return list;
   };
+
+  const getMissingRequiredFiles = () => {
+    const uploadedTypes = new Set((beneficiary?.Documents || []).map((doc) => doc.document_type));
+    return getRequiredFilesList(category)
+      .filter((document) => document.required && !uploadedTypes.has(document.name))
+      .map((document) => document.name);
+  };
+
+  const missingRequiredFiles = getMissingRequiredFiles();
 
   const chartData = summary
     ? [
@@ -390,6 +385,13 @@ export default function DashboardPage() {
     const isApproved = beneficiary?.status === 'Approved';
     const isRejected = beneficiary?.status === 'Rejected';
     const docsUploaded = beneficiary?.Documents || [];
+    const visibleSubmittedDocs = docsUploaded.filter((doc) => ![
+      'Valid Government ID / National ID',
+      'National ID',
+      'PSA Birth Certificate',
+      'PSA Birth Certificate (if needed)',
+      'PSA Birth Certificate (proving 60+ years old)'
+    ].includes(doc.document_type));
 
     console.log('[DASHBOARD] Beneficiary status check:', {
       beneficiaryStatus: beneficiary?.status,
@@ -515,16 +517,12 @@ export default function DashboardPage() {
               <div className="grid grid-cols-2 gap-y-2 gap-x-4 text-sm">
                 <span className="text-slate-500">Selected Category:</span>
                 <span className="font-medium text-slate-800">{category}</span>
-                <span className="text-slate-500">National ID Number:</span>
-                <span className="font-mono font-medium text-slate-800">{nationalId}</span>
-                <span className="text-slate-500">PSA Certificate No:</span>
-                <span className="font-mono font-medium text-slate-800">{psaBirthCert || '—'}</span>
               </div>
               
               <div className="space-y-2">
                 <span className="text-sm font-semibold text-slate-800 block">Submitted Documents</span>
                 <div className="divide-y divide-slate-100">
-                  {docsUploaded.map((doc) => (
+                  {visibleSubmittedDocs.map((doc) => (
                     <div key={doc.id} className="py-2.5 flex items-center justify-between text-sm">
                       <div className="flex items-center gap-2">
                         <FileCheck className="w-4 h-4 text-dswd-green" />
@@ -584,21 +582,6 @@ export default function DashboardPage() {
                       Kategoryang napili noong nag-sign up. Naka-lock upang tumugma sa inyong opisyal na rehistrasyon.
                     </p>
                   </div>
-
-                  <Input
-                    label="National ID / Government ID Number"
-                    placeholder="Enter National ID no. (e.g. 1234-5678-9012)"
-                    value={nationalId}
-                    onChange={(e) => setNationalId(e.target.value)}
-                    required
-                  />
-
-                  <Input
-                    label="PSA Birth Certificate Number (If applicable)"
-                    placeholder="Enter Birth Certificate registry no."
-                    value={psaBirthCert}
-                    onChange={(e) => setPsaBirthCert(e.target.value)}
-                  />
 
                   <Input
                     label="Contact Number"
@@ -679,18 +662,28 @@ export default function DashboardPage() {
                   onChange={(e) => setAddress(e.target.value)}
                 />
 
-                {category.includes('4Ps') && (
-                  <div className="flex items-center gap-3 p-4 bg-blue-50 rounded-xl border border-blue-200">
-                    <input
-                      type="checkbox"
-                      id="school-aged"
-                      checked={hasSchoolChildren}
-                      onChange={(e) => setHasSchoolChildren(e.target.checked)}
-                      className="h-4 w-4 rounded text-dswd-lightBlue focus:ring-blue-500"
-                    />
-                    <label htmlFor="school-aged" className="text-sm font-semibold text-dswd-blue">
-                      Do you have school-aged children? (Enables required Certificate of Enrollment upload)
-                    </label>
+                {category.toLowerCase().includes('4ps') && (
+                  <div className="p-4 bg-blue-50 rounded-xl border border-blue-200">
+                    <p className="text-sm font-semibold text-dswd-blue mb-3">
+                      Does your household have school-aged children? <span className="text-red-600">Required</span>
+                    </p>
+                    <div className="flex flex-wrap gap-5">
+                      {[['yes', true, 'Yes'], ['no', false, 'No']].map(([id, value, label]) => (
+                        <label key={id} className="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+                          <input
+                            type="radio"
+                            name="school-aged-children"
+                            checked={hasSchoolChildren === value}
+                            onChange={() => setHasSchoolChildren(value)}
+                            className="h-4 w-4 text-dswd-lightBlue focus:ring-blue-500"
+                          />
+                          {label}
+                        </label>
+                      ))}
+                    </div>
+                    {hasSchoolChildren === true && (
+                      <p className="text-xs text-blue-800 mt-2">A Certificate of Enrollment is required for school-aged children.</p>
+                    )}
                   </div>
                 )}
 
@@ -793,6 +786,15 @@ export default function DashboardPage() {
                   );
                 })}
               </div>
+
+              {missingRequiredFiles.length > 0 && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">
+                  <p className="font-semibold">Upload these required documents before submitting:</p>
+                  <ul className="mt-1 list-disc pl-5">
+                    {missingRequiredFiles.map((document) => <li key={document}>{document}</li>)}
+                  </ul>
+                </div>
+              )}
             </div>
 
             <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
@@ -802,7 +804,7 @@ export default function DashboardPage() {
               </div>
               <Button
                 onClick={handleSubmitApplication}
-                disabled={loading || !beneficiary?.category}
+                disabled={loading || !beneficiary?.category || missingRequiredFiles.length > 0 || (category.toLowerCase().includes('4ps') && hasSchoolChildren === null)}
                 className="w-full md:w-auto px-8 py-3 text-sm font-bold shadow-lg"
               >
                 {loading ? 'Submitting...' : 'Submit Application'}
@@ -1316,7 +1318,7 @@ export default function DashboardPage() {
                       <div className="space-y-1.5">
                         <label className="block text-xs font-semibold text-slate-700">Flag Missing / Invalid Documents:</label>
                         <div className="space-y-1 bg-white p-3 rounded-lg border border-slate-200 max-h-36 overflow-y-auto">
-                          {getRequiredFilesList(selectedApp.category).map((d) => (
+                          {getRequiredFilesList(selectedApp.category, selectedApp.has_school_aged_children).map((d) => (
                             <label key={d.name} className="flex items-center gap-2 text-xs font-semibold text-slate-600 cursor-pointer">
                               <input
                                 type="checkbox"
@@ -1342,7 +1344,7 @@ export default function DashboardPage() {
                 <div>
                   <h4 className="font-bold text-sm text-slate-900 uppercase tracking-wider mb-3">Submitted Documents</h4>
                   <div className="divide-y divide-slate-100 bg-slate-50 border border-slate-100 rounded-2xl p-4 space-y-2">
-                    {getRequiredFilesList(selectedApp.category).map((req, i) => {
+                  {getRequiredFilesList(selectedApp.category, selectedApp.has_school_aged_children).map((req, i) => {
                       const file = selectedApp.Documents?.find(d => d.document_type === req.name);
                       return (
                         <div key={i} className="py-2.5 flex items-center justify-between text-sm">

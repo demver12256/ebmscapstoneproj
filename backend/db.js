@@ -255,6 +255,7 @@ const connectDatabase = async () => {
   await ensureColumn('beneficiaries', 'account_verification_status', "VARCHAR(50) NOT NULL DEFAULT 'unverified'");
   await ensureColumn('beneficiaries', 'account_verified_at', 'DATETIME NULL');
   await ensureColumn('beneficiaries', 'extra_payout_accounts', 'TEXT NULL');
+  await ensureColumn('beneficiaries', 'has_school_aged_children', 'TINYINT(1) NULL DEFAULT NULL');
 
   try {
     // Ensure announcements.status ENUM supports staff approval workflow (pending_approval, rejected)

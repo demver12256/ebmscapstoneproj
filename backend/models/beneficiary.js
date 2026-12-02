@@ -42,6 +42,11 @@ module.exports = (sequelize, DataTypes) => {
         type: DataTypes.STRING,
         allowNull: true,
       },
+      has_school_aged_children: {
+        type: DataTypes.BOOLEAN,
+        allowNull: true,
+        defaultValue: null,
+      },
       ip_classification: {
         type: DataTypes.ENUM('IP', 'Non-IP'),
         allowNull: false,

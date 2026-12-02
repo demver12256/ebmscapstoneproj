@@ -490,7 +490,8 @@ router.put('/me', authorize('beneficiary'), async (req, res, next) => {
 
     const {
       category, sex, birthdate, civil_status, address, contact_number,
-      national_id_number, psa_birth_cert_number, ip_classification, sitio, barangay_id
+      national_id_number, psa_birth_cert_number, ip_classification, sitio, barangay_id,
+      has_school_aged_children
     } = req.body;
 
     // Check duplicates for national_id_number
@@ -533,6 +534,18 @@ router.put('/me', authorize('beneficiary'), async (req, res, next) => {
       psa_birth_cert_number,
       ip_classification
     };
+
+    if (has_school_aged_children === null) {
+      updates.has_school_aged_children = null;
+    } else if (has_school_aged_children !== undefined) {
+      if (![true, false, 'true', 'false', 1, 0, '1', '0'].includes(has_school_aged_children)) {
+        return res.status(400).json({ success: false, message: 'Please answer whether your household has school-aged children.' });
+      }
+      updates.has_school_aged_children = has_school_aged_children === true
+        || has_school_aged_children === 'true'
+        || has_school_aged_children === 1
+        || has_school_aged_children === '1';
+    }
 
     if (barangay_id !== undefined && barangay_id !== null && barangay_id !== '') {
       const parsedBarangayId = Number(barangay_id);
@@ -1044,17 +1057,49 @@ router.post('/me/submit', authorize('beneficiary'), async (req, res, next) => {
     }
 
     const { has_school_aged_children } = req.body;
-
-    // Validate required fields - allow submission with basic info
-    if (!beneficiary.category || beneficiary.category.trim() === '') {
+    const category = String(beneficiary.category || '').toLowerCase();
+    if (!category) {
       return res.status(400).json({ success: false, message: 'Please select a valid category first.' });
     }
 
-    // National ID is optional for now - staff will verify
-    // const docs = beneficiary.Documents || [];
-    // const docTypes = docs.map(d => d.document_type);
+    const isFourPs = category.includes('4ps') || category.includes('pantawid');
+    const submittedSchoolChildrenValue = has_school_aged_children === undefined
+      ? beneficiary.has_school_aged_children
+      : has_school_aged_children;
+    const hasSchoolChildrenAnswer = [true, false, 1, 0, '1', '0', 'true', 'false'].includes(submittedSchoolChildrenValue);
+    if (isFourPs && !hasSchoolChildrenAnswer) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please indicate whether your household has school-aged children before submitting.'
+      });
+    }
+    const hasSchoolAgedChildren = submittedSchoolChildrenValue === true
+      || submittedSchoolChildrenValue === 1
+      || submittedSchoolChildrenValue === '1'
+      || submittedSchoolChildrenValue === 'true';
+    const requiredDocumentTypes = [];
+    if (isFourPs) {
+      requiredDocumentTypes.push('Barangay Certificate of Residency or Indigency');
+      if (hasSchoolAgedChildren) {
+        requiredDocumentTypes.push('Certificate of Enrollment');
+      }
+    } else if (category.includes('senior')) {
+      requiredDocumentTypes.push('Social Pension Application Form');
+    } else if (category.includes('pwd') || category.includes('disabilit')) {
+      requiredDocumentTypes.push('Medical Certificate', 'PWD Application Form');
+    } else {
+      return res.status(400).json({ success: false, message: 'Please select a valid category first.' });
+    }
 
-    // Removed strict document validation - staff will review and request missing docs if needed
+    const uploadedDocumentTypes = new Set((beneficiary.Documents || []).map((document) => document.document_type));
+    const missingDocumentTypes = requiredDocumentTypes.filter((documentType) => !uploadedDocumentTypes.has(documentType));
+    if (missingDocumentTypes.length > 0) {
+      return res.status(400).json({
+        success: false,
+        message: `Upload all required documents before submitting: ${missingDocumentTypes.join(', ')}.`,
+        missing_documents: missingDocumentTypes,
+      });
+    }
 
     // Double check duplicate checks during submission - optional
     // Allow submission even if there are duplicates; staff will handle during review
@@ -1063,7 +1108,8 @@ router.post('/me/submit', authorize('beneficiary'), async (req, res, next) => {
     await beneficiary.update({
       status: 'Pending Review',
       rejection_reason: null,
-      missing_documents: null
+      missing_documents: null,
+      ...(isFourPs ? { has_school_aged_children: hasSchoolAgedChildren } : {})
     });
 
     // Notify beneficiary
