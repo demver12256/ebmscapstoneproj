@@ -1,4 +1,3 @@
-const { Op } = require('sequelize');
 const { Announcement, Notification, sequelize } = require('../db');
 
 const TARGET_TITLE = 'Senior Citizens: Senior Citizen Assembly';
@@ -43,23 +42,21 @@ const clearSeniorAssemblyCoordinationNotifications = async () => {
 
   await sequelize.transaction(async (transaction) => {
     await Announcement.update(
-      { notify_mswdo: false, notify_senior: false, notify_pwd: false },
+      { notify_senior: false },
       { where: { id: announcement.id }, transaction }
     );
 
     noticesRemoved = await Notification.destroy({
       where: {
         reference_id: announcement.id,
-        reference_type: {
-          [Op.in]: ['announcement_mswdo', 'announcement_senior', 'announcement_pwd'],
-        },
+        reference_type: 'announcement_senior',
       },
       transaction,
     });
   });
 
   console.log(
-    `[Senior assembly coordination cleanup] Set announcement ${announcement.id} to direct-only; removed ${noticesRemoved} existing office notices.`
+    `[Senior assembly coordination cleanup] Disabled Senior Admin notices for announcement ${announcement.id}; removed ${noticesRemoved} existing Senior Admin notices.`
   );
 
   return { updated: 1, noticesRemoved };
