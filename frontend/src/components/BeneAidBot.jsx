@@ -1,33 +1,179 @@
-import React, { useState, useEffect, useRef } from 'react';
-import axios from 'axios';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Bot, X, Send, Sparkles, RotateCcw } from 'lucide-react';
-import { API_URL } from '../config/api';
+import { beneficiaryApi, botApi } from '../services/api';
+import { useAuth } from '../context/AuthContext';
 
-const DEFAULT_SUGGESTIONS = [
-  'Saan makikita ang QR code ko?',
-  'Requirements sa Medical Assistance',
-  'Kailan ang schedule ng ayuda?',
-  'Paano mag-apply ng assistance?',
-  'Pwede ba representative ang kumuha?',
-  'Magkano ang matatanggap na ayuda?',
-  'Paano magparehistro sa system?',
-  'Mga hotline at helpdesk'
-];
+const LANDING_EXPERIENCE = {
+  greeting: 'Magandang araw! Ako si BeneAid Assistant. Ang BeneAid ay system para matulungan ang beneficiaries at staff sa pag-asikaso ng records, applications, assistance, announcements, at iba pang serbisyo. Ano ang gusto mong malaman tungkol sa system?',
+  suggestions: [
+    'Ano ang BeneAid?',
+    'Ano ang mga pangunahing feature ng system?',
+    'Paano nakakatulong ang BeneAid sa beneficiaries?',
+    'Paano magparehistro bilang beneficiary?'
+  ]
+};
+
+const ROLE_EXPERIENCES = {
+  admin: {
+    label: 'DSWD Administrator',
+    suggestions: ['Ano ang mga pangunahing DSWD admin features?', 'Paano mag-manage ng beneficiary records?', 'Paano gumawa ng announcement at pumili ng audience?', 'Paano mag-monitor ng distribution at reports?']
+  },
+  mswdo_admin: {
+    label: 'MSWDO Administrator',
+    suggestions: ['Ano ang mga pangunahing MSWDO admin features?', 'Paano i-review ang assistance requests?', 'Paano gumawa ng announcement para sa coordination?', 'Saan makikita ang reports at staff accounts?']
+  },
+  senior_citizen_admin: {
+    label: 'OSCA / Senior Citizen Administrator',
+    suggestions: ['Ano ang mga OSCA admin features?', 'Paano mag-manage ng senior citizen records?', 'Paano mag-coordinate ng senior citizen announcements?', 'Paano mag-monitor ng senior distributions at attendance?']
+  },
+  pwd_admin: {
+    label: 'PDAO / PWD Administrator',
+    suggestions: ['Ano ang mga PDAO admin features?', 'Paano mag-manage ng PWD beneficiary records?', 'Paano mag-coordinate ng PWD announcements?', 'Paano mag-monitor ng PWD distributions at attendance?']
+  },
+  staff: {
+    label: 'DSWD Staff',
+    suggestions: ['Ano ang mga DSWD staff features?', 'Paano mag-update at maghanap ng beneficiary records?', 'Paano gumawa ng announcement at mag-track ng attendance?', 'Paano mag-record ng distribution claims?']
+  },
+  barangay: {
+    label: 'Barangay Staff',
+    suggestions: ['Ano ang mga Barangay staff features?', 'Paano maghanap ng beneficiaries sa barangay?', 'Paano gumamit ng attendance o distribution scanner?', 'Paano gumawa ng announcement para sa barangay?']
+  },
+  mswdo_staff: {
+    label: 'MSWDO Staff',
+    suggestions: ['Ano ang mga MSWDO staff features?', 'Paano i-review ang assistance requests?', 'Paano gumawa ng announcement para sa coordination?', 'Paano gumamit ng attendance o distribution scanner?']
+  },
+  senior_citizen_staff: {
+    label: 'OSCA / Senior Citizen Staff',
+    suggestions: ['Ano ang mga OSCA staff features?', 'Paano maghanap ng senior citizen records?', 'Paano gumamit ng attendance o distribution scanner?', 'Paano gumawa ng senior citizen announcement?']
+  },
+  pwd_staff: {
+    label: 'PDAO / PWD Staff',
+    suggestions: ['Ano ang mga PDAO staff features?', 'Paano maghanap ng PWD records?', 'Paano gumamit ng attendance o distribution scanner?', 'Paano gumawa ng PWD announcement?']
+  }
+};
+
+const PAGE_EXPERIENCES = {
+  dashboard: { label: 'Dashboard', roles: ['admin', 'mswdo_admin', 'senior_citizen_admin', 'pwd_admin', 'staff', 'barangay', 'mswdo_staff', 'senior_citizen_staff', 'pwd_staff', 'beneficiary'], suggestions: ['Ano ang makikita sa Dashboard?', 'Paano basahin ang status o summary sa page na ito?'] },
+  beneficiaries: { label: 'Beneficiaries', roles: ['admin', 'mswdo_admin', 'senior_citizen_admin', 'pwd_admin', 'staff', 'barangay', 'senior_citizen_staff', 'pwd_staff'], suggestions: ['Paano maghanap at mag-filter ng beneficiary records?', 'Anong detalye ang makikita sa beneficiary record?'] },
+  'senior-citizen-admin': { label: 'Senior Citizen Admin', roles: ['senior_citizen_admin'], suggestions: ['Ano ang summary at tools sa Senior Citizen Admin page?', 'Paano mag-manage ng senior citizen beneficiary records?'] },
+  'pwd-admin': { label: 'PWD Admin', roles: ['pwd_admin'], suggestions: ['Ano ang summary at tools sa PWD Admin page?', 'Paano mag-manage ng PWD beneficiary records?'] },
+  barangays: { label: 'Barangays', roles: ['admin', 'mswdo_admin', 'senior_citizen_admin', 'pwd_admin', 'staff', 'barangay', 'senior_citizen_staff', 'pwd_staff'], suggestions: ['Anong impormasyon ang makikita sa Barangays page?', 'Paano gamitin ang barangay records sa pag-filter?'] },
+  programs: { label: 'Programs', roles: ['admin', 'staff', 'barangay'], suggestions: ['Paano mag-manage ng benefit programs?', 'Paano makita kung aling beneficiaries ang naka-enroll?'] },
+  distributions: { label: 'Distributions', roles: ['admin', 'mswdo_admin', 'senior_citizen_admin', 'pwd_admin', 'staff', 'barangay', 'mswdo_staff', 'senior_citizen_staff', 'pwd_staff'], suggestions: ['Paano gumawa o mag-manage ng distribution event?', 'Paano makita ang claim progress?', 'Paano i-record ang claim gamit ang RFID o QR?'] },
+  'rfid-scanner': { label: 'Distribution Scanner', roles: ['staff', 'mswdo_staff', 'senior_citizen_staff', 'pwd_staff', 'barangay'], suggestions: ['Paano mag-scan ng RFID o QR sa distribution?', 'Paano tingnan kung na-record ang claim?'] },
+  'rfid-attendance': { label: 'Attendance Scanner', roles: ['staff', 'mswdo_staff', 'senior_citizen_staff', 'pwd_staff', 'barangay'], suggestions: ['Paano mag-record ng attendance gamit ang scanner?', 'Ano ang gagawin kapag hindi mabasa ang QR o RFID?'] },
+  'announcement-scanner': { label: 'Announcement Attendance Scanner', roles: ['staff', 'mswdo_staff', 'senior_citizen_staff', 'pwd_staff', 'barangay'], suggestions: ['Paano mag-scan ng QR para sa announcement attendance?', 'Paano tingnan kung naitala ang attendance?'] },
+  announcements: { label: 'Announcements', roles: ['admin', 'mswdo_admin', 'senior_citizen_admin', 'pwd_admin', 'staff', 'barangay', 'mswdo_staff', 'senior_citizen_staff', 'pwd_staff'], suggestions: ['Paano gumawa at mag-publish ng announcement?', 'Paano pumili ng target audience?', 'Paano mag-notify sa OSCA o PDAO?', 'Paano mag-assign ng staff at mag-track ng attendance?'] },
+  'assistance-requests': { label: 'Assistance Requests', roles: ['admin', 'mswdo_admin', 'mswdo_staff', 'staff', 'barangay'], suggestions: ['Paano i-review ang assistance request?', 'Ano ang ibig sabihin ng request statuses?', 'Paano mag-update ng request pagkatapos ng review?'] },
+  'interventions-management': { label: 'Interventions', roles: ['admin', 'staff', 'barangay'], suggestions: ['Paano mag-review ng intervention records?', 'Paano i-verify ang assistance na natanggap mula sa ibang agency?'] },
+  'my-attendance': { label: 'My Attendance', roles: ['beneficiary'], suggestions: ['Saan makikita ang attendance history?', 'Ano ang ibig sabihin ng Present, Pending, o Absent?'] },
+  attendance: { label: 'Attendance', roles: ['admin', 'mswdo_admin', 'senior_citizen_admin', 'pwd_admin', 'staff', 'barangay', 'mswdo_staff', 'senior_citizen_staff', 'pwd_staff', 'beneficiary'], suggestions: ['Paano tingnan o i-record ang attendance?', 'Paano itama ang maling attendance record?'] },
+  'my-benefits': { label: 'My Assistance', roles: ['beneficiary'], suggestions: ['Saan makikita ang assistance at distribution records?', 'Paano tingnan kung naitala ang natanggap na ayuda?'] },
+  'request-assistance': { label: 'Request Assistance', roles: ['beneficiary'], suggestions: ['Paano magsumite ng assistance request?', 'Saan makikita ang status ng request?', 'Anong assistance types ang nasa form?'] },
+  'my-interventions': { label: 'My Interventions', roles: ['beneficiary'], suggestions: ['Paano magsumite ng intervention record?', 'Paano makita kung na-review na ang intervention?'] },
+  'my-profile': { label: 'My Profile', roles: ['beneficiary'], suggestions: ['Saan makikita ang Digital QR Pass?', 'Paano i-update ang profile details?', 'Paano i-download o i-print ang QR Pass?'] },
+  notifications: { label: 'Notifications', roles: ['beneficiary'], suggestions: ['Saan makikita ang mga announcement notice?', 'Paano basahin ang notification details?'] },
+  users: { label: 'Users', roles: ['admin', 'mswdo_admin', 'senior_citizen_admin', 'pwd_admin'], suggestions: ['Paano maghanap ng user account?', 'Ano ang ibig sabihin ng Active at Inactive account?'] },
+  reports: { label: 'Reports', roles: ['admin', 'mswdo_admin', 'senior_citizen_admin', 'pwd_admin', 'staff', 'barangay', 'mswdo_staff', 'senior_citizen_staff', 'pwd_staff'], suggestions: ['Anong reports ang available?', 'Paano gamitin ang filters sa Reports page?'] },
+  messages: { label: 'Messages', roles: ['admin', 'mswdo_admin', 'senior_citizen_admin', 'pwd_admin', 'staff', 'barangay', 'mswdo_staff', 'senior_citizen_staff', 'pwd_staff', 'beneficiary'], suggestions: ['Paano mag-message sa staff o beneficiary?', 'Saan makikita ang conversation history?'] },
+  logs: { label: 'Logs', roles: ['admin'], suggestions: ['Ano ang laman ng System Log, SMS Log, at Audit Logs?', 'Paano mag-filter o maghanap ng log entry?'] }
+};
+
+function getBotExperience(user, pathname, beneficiaryStatus) {
+  if (pathname === '/' || !user?.role) {
+    return { key: 'landing', ...LANDING_EXPERIENCE };
+  }
+
+  const pathParts = pathname.split('/').filter(Boolean);
+  const pageKey = pathParts[0] === 'dashboard' ? (pathParts[1] || 'dashboard') : '';
+  const page = PAGE_EXPERIENCES[pageKey];
+
+  if (user.role === 'beneficiary') {
+    const isApproved = beneficiaryStatus === 'Approved';
+    const isRejected = beneficiaryStatus === 'Rejected';
+    const baseSuggestions = isApproved
+      ? ['Saan makikita ang Digital QR Pass?', 'Paano tingnan ang My Assistance at distribution records?', 'Paano mag-request ng assistance?', 'Saan makikita ang meeting attendance?']
+      : isRejected
+        ? ['Saan makikita ang rejection reason?', 'Paano ayusin at muling isumite ang application?', 'Ano ang features ng beneficiary portal kapag approved na?', 'Paano mag-message sa staff?']
+        : ['Saan makikita ang application progress?', 'Ano ang ibig sabihin ng Pending o Under Review?', 'Ano ang dapat gawin kapag rejected ang application?', 'Ano ang magagawa ko kapag na-approve na?'];
+    const canUsePage = page?.roles.includes('beneficiary');
+    const pageQuestions = canUsePage ? page.suggestions : [];
+    const suggestions = [...pageQuestions, ...baseSuggestions]
+      .filter((question, index, all) => all.indexOf(question) === index)
+      .slice(0, 4);
+    return {
+      key: `beneficiary:${isApproved ? 'approved' : isRejected ? 'rejected' : 'pending'}:${pageKey}`,
+      greeting: isApproved
+        ? 'Kumusta! Maaari kitang gabayan sa beneficiary portal—QR Pass, assistance records, requests, attendance, profile, at notifications. Ano ang gusto mong hanapin?'
+        : 'Kumusta! Maaari kitang tulungan intindihin ang beneficiary application, application status, at mga susunod na hakbang. Ano ang gusto mong malaman?',
+      suggestions
+    };
+  }
+
+  const roleExperience = ROLE_EXPERIENCES[user.role] || {
+    label: 'BeneAid Staff',
+    suggestions: ['Ano ang mga feature ng aking dashboard?', 'Paano mag-manage ng records?', 'Paano gumawa ng announcement?', 'Paano gumamit ng reports?']
+  };
+  const canUsePage = page?.roles.includes(user.role);
+  const pageQuestions = canUsePage ? page.suggestions : [];
+  const suggestions = [...pageQuestions, ...roleExperience.suggestions].filter((question, index, all) => all.indexOf(question) === index).slice(0, 4);
+
+  return {
+    key: `${user.role}:${pageKey || 'portal'}`,
+    greeting: `Kumusta! Ikaw ay naka-login bilang ${roleExperience.label}. Maaari kitang gabayan sa mga function at feature ng iyong mga page${canUsePage ? `, kasama ang ${page.label}` : ''}. Ano ang gusto mong malaman?`,
+    suggestions
+  };
+}
 
 export default function BeneAidBot() {
+  const { user } = useAuth();
+  const location = useLocation();
+  const [beneficiaryStatus, setBeneficiaryStatus] = useState(user?.beneficiary?.status || null);
+  const experience = useMemo(
+    () => getBotExperience(user, location.pathname, beneficiaryStatus),
+    [user, location.pathname, beneficiaryStatus]
+  );
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState([
     {
       id: 1,
       sender: 'bot',
-      text: 'Magandang araw! Ako si **BeneAid Assistant** 🤖. May maitutulong ba ako tungkol sa QR code, requirements, ayuda schedule, o application?',
+      text: experience.greeting,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     }
   ]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
-  const [suggestedQuestions, setSuggestedQuestions] = useState(DEFAULT_SUGGESTIONS);
+  const [suggestedQuestions, setSuggestedQuestions] = useState(experience.suggestions);
   const messagesEndRef = useRef(null);
+
+  useEffect(() => {
+    if (user?.role !== 'beneficiary') {
+      setBeneficiaryStatus(null);
+      return;
+    }
+    let isCurrent = true;
+    setBeneficiaryStatus(user?.beneficiary?.status || null);
+    beneficiaryApi.getMe()
+      .then((res) => {
+        if (isCurrent) setBeneficiaryStatus(res.data?.data?.status || null);
+      })
+      .catch(() => {
+        if (isCurrent) setBeneficiaryStatus(null);
+      });
+    return () => { isCurrent = false; };
+  }, [user?.id, user?.role, user?.beneficiary?.status, location.pathname]);
+
+  useEffect(() => {
+    setSuggestedQuestions(experience.suggestions);
+    setMessages((previous) => {
+      if (previous.length === 1 && previous[0]?.sender === 'bot') {
+        return [{ ...previous[0], text: experience.greeting }];
+      }
+      return previous;
+    });
+  }, [experience]);
 
   // Draggable position state
   const [position, setPosition] = useState(() => {
@@ -131,7 +277,7 @@ export default function BeneAidBot() {
     setLoading(true);
 
     try {
-      const res = await axios.post(`${API_URL}/bot/chat`, { message: query });
+      const res = await botApi.chat({ message: query, page: location.pathname });
       if (res.data && res.data.success) {
         const botMsg = {
           id: Date.now() + 1,
@@ -140,9 +286,6 @@ export default function BeneAidBot() {
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         };
         setMessages((prev) => [...prev, botMsg]);
-        if (Array.isArray(res.data.suggestedQuestions) && res.data.suggestedQuestions.length > 0) {
-          setSuggestedQuestions(res.data.suggestedQuestions);
-        }
       } else {
         throw new Error(res.data?.message || 'Error occurred');
       }
@@ -164,11 +307,11 @@ export default function BeneAidBot() {
       {
         id: Date.now(),
         sender: 'bot',
-        text: 'Kumusta ulit! Ako si **BeneAid Assistant** 🤖. Ano ang nais mong itanong?',
+        text: experience.greeting,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       }
     ]);
-    setSuggestedQuestions(DEFAULT_SUGGESTIONS);
+    setSuggestedQuestions(experience.suggestions);
   };
 
   const renderFormattedText = (text) => {

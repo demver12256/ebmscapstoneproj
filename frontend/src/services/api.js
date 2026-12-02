@@ -60,6 +60,10 @@ export const authApi = {
   changePassword: (data) => apiClient.post('/auth/change-password', data),
 };
 
+export const botApi = {
+  chat: (data) => apiClient.post('/bot/chat', data),
+};
+
 export const dashboardApi = {
   summary: () => apiClient.get('/reports/summary'),
   monthlyDistribution: () => apiClient.get('/reports/monthly-distribution'),
