@@ -21,6 +21,36 @@ const isBarangayRestricted = (reqUser, targetBarangayId) => {
   return false;
 };
 
+const getNextBeneficiaryIdCode = async (prefix, year, includeHouseholdNumber = false) => {
+  const pattern = `${prefix}-${year}-%`;
+  const where = includeHouseholdNumber
+    ? {
+        [Op.or]: [
+          { beneficiary_id_code: { [Op.like]: pattern } },
+          { household_id_number: { [Op.like]: pattern } },
+        ],
+      }
+    : { beneficiary_id_code: { [Op.like]: pattern } };
+  const existing = await Beneficiary.findAll({
+    where,
+    attributes: ['beneficiary_id_code', 'household_id_number'],
+    raw: true,
+  });
+  const usedSuffixes = new Set();
+  const suffixPattern = new RegExp(`^${prefix}-${year}-(\\d+)$`);
+
+  for (const row of existing) {
+    for (const code of [row.beneficiary_id_code, row.household_id_number]) {
+      const match = String(code || '').match(suffixPattern);
+      if (match) usedSuffixes.add(Number(match[1]));
+    }
+  }
+
+  let suffix = 1;
+  while (usedSuffixes.has(suffix)) suffix += 1;
+  return `${prefix}-${year}-${String(suffix).padStart(4, '0')}`;
+};
+
 const router = express.Router();
 router.use(authenticate);
 
@@ -1766,38 +1796,45 @@ router.post('/applications/:id/approve', authorize('admin', 'staff', 'barangay',
       });
     }
 
+    // Make retries safe when the approval update succeeded but a later side effect failed.
+    if (beneficiary.status === 'Approved' && beneficiary.beneficiary_id_code) {
+      return res.json({
+        success: true,
+        message: 'Application is already approved.',
+        data: beneficiary,
+      });
+    }
+
     let customId;
+    const currentYear = new Date().getFullYear();
     if (is4Ps) {
       // For 4Ps beneficiaries, their beneficiary number is their Household Number
       customId = beneficiary.household_id_number || beneficiary.beneficiary_id_code || req.body.household_id_number;
-      if (!customId) {
-        const currentYear = new Date().getFullYear();
-        const count = await Beneficiary.count({
+      if (customId) {
+        const existingCode = await Beneficiary.findOne({
           where: {
-            beneficiary_id_code: {
-              [Op.like]: `4PS-${currentYear}-%`
-            }
-          }
+            [Op.and]: [
+              {
+                [Op.or]: [
+                  { beneficiary_id_code: customId },
+                  { household_id_number: customId },
+                ],
+              },
+              { id: { [Op.ne]: beneficiary.id } },
+            ],
+          },
+          attributes: ['id'],
         });
-        const suffix = String(count + 1).padStart(4, '0');
-        customId = `4PS-${currentYear}-${suffix}`;
+        if (existingCode) customId = null;
       }
+      if (!customId) customId = await getNextBeneficiaryIdCode('4PS', currentYear, true);
     } else {
       // For Senior and PWD beneficiaries, use standard Beneficiary Number (BEN-YYYY-XXXX)
-      const currentYear = new Date().getFullYear();
-      const count = await Beneficiary.count({
-        where: {
-          beneficiary_id_code: {
-            [Op.like]: `BEN-${currentYear}-%`
-          }
-        }
-      });
-      const suffix = String(count + 1).padStart(4, '0');
-      customId = `BEN-${currentYear}-${suffix}`;
+      customId = await getNextBeneficiaryIdCode('BEN', currentYear);
     }
 
     const qrToken = beneficiary.qr_token || (Beneficiary.generateQrToken ? Beneficiary.generateQrToken() : require('crypto').randomBytes(16).toString('hex').toUpperCase());
-    await beneficiary.update({
+    const approvalUpdates = {
       status: 'Approved',
       beneficiary_id_code: customId,
       household_id_number: is4Ps ? customId : null,
@@ -1808,24 +1845,55 @@ router.post('/applications/:id/approve', authorize('admin', 'staff', 'barangay',
       missing_documents: null,
       qr_token: qrToken,
       qr_generated_at: beneficiary.qr_generated_at || new Date(),
-    });
+    };
+    let saved = false;
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      try {
+        await beneficiary.update(approvalUpdates);
+        saved = true;
+        break;
+      } catch (error) {
+        const uniqueFields = [
+          ...Object.keys(error.fields || {}),
+          ...(error.errors || []).map((item) => item.path),
+        ].map((field) => String(field || '').toLowerCase());
+        const idConflict = error.name === 'SequelizeUniqueConstraintError'
+          && uniqueFields.some((field) => field.includes('beneficiary_id_code') || field.includes('household_id_number'));
+        if (!idConflict || attempt === 3) throw error;
+
+        customId = await getNextBeneficiaryIdCode(is4Ps ? '4PS' : 'BEN', currentYear, is4Ps);
+        approvalUpdates.beneficiary_id_code = customId;
+        approvalUpdates.household_id_number = is4Ps ? customId : null;
+      }
+    }
+    if (!saved) {
+      return res.status(409).json({ success: false, message: 'Could not allocate a unique beneficiary ID. Please retry the approval.' });
+    }
 
     // Log action to audit trail
-    await AuditLog.create({
-      user_id: req.user.id,
-      action: `Approved application for ${beneficiary.first_name} ${beneficiary.last_name}. Assigned ${is4Ps ? 'Household Number' : 'Beneficiary ID'}: ${customId}`,
-      module: 'Beneficiary Review'
-    });
+    try {
+      await AuditLog.create({
+        user_id: req.user.id,
+        action: `Approved application for ${beneficiary.first_name} ${beneficiary.last_name}. Assigned ${is4Ps ? 'Household Number' : 'Beneficiary ID'}: ${customId}`,
+        module: 'Beneficiary Review'
+      });
+    } catch (auditError) {
+      console.error('[Beneficiary Approval] Audit log failed:', auditError.message);
+    }
 
     // Notify beneficiary
-    await SMSNotification.create({
-      beneficiary_id: beneficiary.id,
-      message: is4Ps
-        ? `[${getOfficeBrand(req.user || beneficiary.category)}]: Ang iyong 4Ps application ay na-aprubahan na! Ang iyong Household Number ay ${customId}.`
-        : `[${getOfficeBrand(req.user || beneficiary.category)}]: Ang iyong aplikasyon ay na-aprubahan na! Ang iyong Beneficiary ID ay ${customId}.`,
-      status: 'sent',
-      sent_at: new Date()
-    });
+    try {
+      await SMSNotification.create({
+        beneficiary_id: beneficiary.id,
+        message: is4Ps
+          ? `[${getOfficeBrand(req.user || beneficiary.category)}]: Ang iyong 4Ps application ay na-aprubahan na! Ang iyong Household Number ay ${customId}.`
+          : `[${getOfficeBrand(req.user || beneficiary.category)}]: Ang iyong aplikasyon ay na-aprubahan na! Ang iyong Beneficiary ID ay ${customId}.`,
+        status: 'sent',
+        sent_at: new Date()
+      });
+    } catch (notificationError) {
+      console.error('[Beneficiary Approval] Notification queue failed:', notificationError.message);
+    }
 
     res.json({ success: true, message: 'Application approved successfully', data: beneficiary });
   } catch (error) {
