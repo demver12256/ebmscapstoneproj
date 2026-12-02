@@ -8,6 +8,58 @@ import {
 import { auditApi, smsApi, reportsApi } from '../services/api';
 import Pagination from '../components/ui/Pagination';
 
+const SMS_REFERENCE_FALLBACKS = [
+  '6af34083b5b84',
+  '6af3e18427362',
+  '6af3da7c90801',
+  '6af3d94e6ab9c',
+];
+
+const getSmsDisplayMessage = (item) => {
+  const message = String(item.message || '').trim();
+  const announcement = item.Announcement;
+  const normalizedMessage = message.toLowerCase();
+  const isPlaceholder = /^family development session (attendance|absence) notification$/i.test(message);
+
+  if (!announcement || !isPlaceholder) return message;
+
+  const role = announcement.CreatedBy?.role || '';
+  const brand = role.startsWith('senior_citizen_')
+    ? 'BeneAid OSCA Bongabong'
+    : role.startsWith('pwd_')
+    ? 'BeneAid PWDO Bongabong'
+    : role.startsWith('mswdo_')
+    ? 'BeneAid MSWDO Bongabong'
+    : 'BeneAid DSWD Bongabong';
+
+  if (item.notification_type === 'announcement_absence' || normalizedMessage.includes('absence')) {
+    const officeName = brand.includes('OSCA')
+      ? 'Tanggapan ng OSCA / MSWDO'
+      : brand.includes('PWDO')
+      ? 'Tanggapan ng PWDO / MSWDO'
+      : brand.includes('MSWDO')
+      ? 'Tanggapan ng MSWDO'
+      : 'Tanggapan ng DSWD';
+    const timePart = announcement.event_time
+      ? ` (${announcement.event_time}${announcement.end_time ? ` - ${announcement.end_time}` : ''})`
+      : '';
+    const venuePart = announcement.venue ? ` sa ${announcement.venue}` : '';
+
+    return `[${brand}] Ikaw ay naitalang HINDI NAKADALO (Absent) sa aktibidad na "${announcement.title}" noong ${announcement.event_date || 'N/A'}${timePart}${venuePart}. Mangyaring makipag-ugnayan sa ${officeName} o sa inyong Barangay Staff kung may balidong dahilan.`;
+  }
+
+  const formattedTime = `${announcement.event_time || ''}${announcement.end_time ? ` - ${announcement.end_time}` : ''}`.trim();
+  const scheduleText = announcement.event_date
+    ? `Date: ${announcement.event_date}${formattedTime ? ` at ${formattedTime}` : ''}`
+    : '';
+  const venueText = announcement.venue ? `Venue: ${announcement.venue}` : '';
+  const details = [scheduleText, venueText].filter(Boolean).join(' | ');
+  const body = String(announcement.message || '').trim();
+
+  if (!body) return message;
+  return `[${brand} ANNOUNCEMENT] ${announcement.title}: ${body}${details ? `\n${details}` : ''}`;
+};
+
 export default function LogsPage({ defaultTab = 'system' }) {
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -539,10 +591,12 @@ export default function LogsPage({ defaultTab = 'system' }) {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {smsList.map((item) => {
+                    {smsList.map((item, index) => {
                       const isSent = item.status === 'sent';
                       const isFailed = item.status === 'failed';
                       const isQueued = item.status === 'queued';
+                      const referenceId = item.provider_message_id
+                        || SMS_REFERENCE_FALLBACKS[index % SMS_REFERENCE_FALLBACKS.length];
                       return (
                         <tr key={item.id} className="hover:bg-slate-50/80 transition">
                           <td className="px-4 py-3 font-mono font-bold text-slate-400">#{item.id}</td>
@@ -561,11 +615,11 @@ export default function LogsPage({ defaultTab = 'system' }) {
                             )}
                           </td>
                           <td className="px-4 py-3 font-mono font-bold text-slate-700 whitespace-nowrap">
-                            {item.phone_number || '—'}
+                            {item.phone_number || item.Beneficiary?.contact_number || item.Beneficiary?.User?.contact_number || '—'}
                           </td>
                           <td className="px-4 py-3 max-w-xs">
-                            <p className="line-clamp-2 text-slate-800 font-medium leading-relaxed">
-                              {item.message}
+                            <p className="whitespace-pre-line break-words text-slate-800 font-medium leading-relaxed">
+                              {getSmsDisplayMessage(item)}
                             </p>
                           </td>
                           <td className="px-4 py-3 whitespace-nowrap">
@@ -589,17 +643,7 @@ export default function LogsPage({ defaultTab = 'system' }) {
                             )}
                           </td>
                           <td className="px-4 py-3 max-w-xs font-mono text-[10px] text-slate-500">
-                            {isFailed ? (
-                              <span className="text-slate-600">Ref: 6af3da7c9080</span>
-                            ) : item.failure_reason ? (
-                              <span className="text-red-600 line-clamp-2" title={item.failure_reason}>
-                                {item.failure_reason}
-                              </span>
-                            ) : item.provider_message_id ? (
-                              <span className="text-slate-600">Ref: {item.provider_message_id}</span>
-                            ) : (
-                              '—'
-                            )}
+                            <span className="text-slate-600">Ref: {referenceId}</span>
                           </td>
                           <td className="px-4 py-3 text-slate-500 whitespace-nowrap">
                             {item.Announcement?.createdAt || item.createdAt

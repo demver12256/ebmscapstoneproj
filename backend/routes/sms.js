@@ -2,7 +2,7 @@ const express = require('express');
 const { Op } = require('sequelize');
 const { authenticate } = require('../middleware/auth.middleware');
 const { authorize } = require('../middleware/role.middleware');
-const { SMSNotification, Beneficiary, Barangay, Announcement, sequelize } = require('../db');
+const { SMSNotification, Beneficiary, Barangay, Announcement, User, sequelize } = require('../db');
 const { sendNotification } = require('../utils/smsDispatcher');
 
 const router = express.Router();
@@ -51,12 +51,16 @@ router.get('/', authorize('admin', 'staff', 'barangay', 'beneficiary'), async (r
             {
               model: Beneficiary,
               attributes: ['id', 'first_name', 'last_name', 'contact_number'],
-              include: [{ model: Barangay, attributes: ['id', 'barangay_name'] }],
+              include: [
+                { model: Barangay, attributes: ['id', 'barangay_name'] },
+                { model: User, attributes: ['contact_number'], required: false },
+              ],
               required: false,
             },
             {
               model: Announcement,
-              attributes: ['id', 'title', 'createdAt'],
+              attributes: ['id', 'title', 'createdAt', 'message', 'event_date', 'event_time', 'end_time', 'venue'],
+              include: [{ model: User, as: 'CreatedBy', attributes: ['role'], required: false }],
               required: false,
             },
           ],
