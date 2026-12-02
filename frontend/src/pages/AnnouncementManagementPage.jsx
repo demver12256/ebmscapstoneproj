@@ -38,6 +38,7 @@ import { useAuth } from '../context/AuthContext';
 import { usePagination } from '../hooks/usePagination';
 import Pagination from '../components/ui/Pagination';
 import { getAnnouncementEndDateTime } from '../utils/announcementSchedule';
+import { isDswdFourPsFdsAnnouncement, isSeniorAnnouncementVisibleToUser } from '../utils/announcementAudience';
 
 export const TARGET_CATEGORIES = [
   '4Ps Household Beneficiaries',
@@ -496,31 +497,10 @@ export default function AnnouncementManagementPage() {
       let list = res.data?.data || [];
       if (['mswdo_admin', 'senior_citizen_admin', 'pwd_admin', 'mswdo_staff', 'senior_citizen_staff', 'pwd_staff'].includes(user?.role)) {
         if (isSeniorAdmin) {
-          list = list.filter((a) => {
-            const audienceText = [
-              a.title,
-              a.program,
-              a.sector,
-              a.target_categories,
-              a.target_programs,
-            ]
-              .flatMap((value) => Array.isArray(value) ? value : [value])
-              .filter(Boolean)
-              .join(' ')
-              .toLowerCase();
-            const isFourPsAnnouncement = /\b4\s*ps\b|\bfds\b|family development session/.test(audienceText);
-            if (isFourPsAnnouncement) return false;
-
-            const isSeniorAuthor = ['senior_citizen_admin', 'senior_citizen_staff'].includes(a.CreatedBy?.role) || a.created_by_user_id === user?.id;
-            const isAssigned = a.assigned_staff_id === user?.id;
-            const targets = Array.isArray(a.target_programs) ? a.target_programs : [];
-            const textMatch = targets.some((t) => String(t).toLowerCase().includes('senior'));
-            const titleMatch = (a.title || '').toLowerCase().includes('senior') || (a.title || '').toLowerCase().includes('osca');
-            const isNotified = isSeniorOnlyAdmin && (Boolean(a.notify_senior) || textMatch || titleMatch);
-            return isSeniorAuthor || isAssigned || isNotified;
-          });
+          list = list.filter((a) => isSeniorAnnouncementVisibleToUser(a, user));
         } else if (isPwdAdmin) {
           list = list.filter((a) => {
+            if (isDswdFourPsFdsAnnouncement(a)) return false;
             const isPwdAuthor = ['pwd_admin', 'pwd_staff'].includes(a.CreatedBy?.role) || a.created_by_user_id === user?.id;
             const isAssigned = a.assigned_staff_id === user?.id;
             const targets = Array.isArray(a.target_programs) ? a.target_programs : [];

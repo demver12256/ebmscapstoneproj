@@ -10,6 +10,7 @@ import {
 import { QRCodeSVG } from 'qrcode.react';
 import * as XLSX from 'xlsx';
 import { useAuth } from '../context/AuthContext';
+import { isSeniorAnnouncementVisibleToUser } from '../utils/announcementAudience';
 import { 
   beneficiaryApi, 
   programApi, 
@@ -172,11 +173,7 @@ export default function SeniorCitizenAdminPage() {
       // 5. Announcements (Senior sector assemblies & meetings)
       if (annRes.status === 'fulfilled') {
         const rawAnn = annRes.value.data?.data || [];
-        const seniorAnn = rawAnn.filter(a => {
-          const t = `${a.title || ''} ${a.program || ''} ${a.sector || ''} ${a.target_categories || ''} ${a.target_programs || ''}`.toLowerCase();
-          const isFourPsAnnouncement = /\b4\s*ps\b|\bfds\b|family development session/.test(t);
-          return !isFourPsAnnouncement && (t.includes('senior') || t.includes('osca') || t.includes('pension'));
-        });
+        const seniorAnn = rawAnn.filter((announcement) => isSeniorAnnouncementVisibleToUser(announcement, user));
         setAnnouncements(seniorAnn);
       }
 

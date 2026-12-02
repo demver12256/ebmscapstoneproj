@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { ResponsiveContainer, AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, PieChart, Pie, Cell } from 'recharts';
 import { dashboardApi, beneficiaryApi, announcementApi, barangayApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import { isSeniorAnnouncementVisibleToUser } from '../utils/announcementAudience';
 import { 
   Users, TrendingUp, FileText, 
   Clock, CheckCircle, XCircle,
@@ -127,6 +128,23 @@ export default function ModernDashboard() {
           ? ((summary.fourPsCount || 0) + (summary.seniorCitizensCount || 0) + (summary.pwdCount || 0) || summary.totalBeneficiaries || 0)
           : 0;
   const totalDistributedFunds = summary?.totalDistributedFunds || 0;
+  const seniorAttendance = isSeniorAdmin
+    ? announcements
+      .filter((announcement) => isSeniorAnnouncementVisibleToUser(announcement, user))
+      .reduce((totals, announcement) => ({
+        recipients: totals.recipients + (Number(announcement.recipient_count) || 0),
+        present: totals.present + (Number(announcement.present_count) || 0),
+        pending: totals.pending + (Number(announcement.pending_count) || 0),
+        absent: totals.absent + (Number(announcement.absent_count) || 0),
+      }), { recipients: 0, present: 0, pending: 0, absent: 0 })
+    : null;
+  const seniorAttendanceRate = seniorAttendance?.recipients
+    ? Math.round((seniorAttendance.present / seniorAttendance.recipients) * 100)
+    : 0;
+  const attendancePresent = isSeniorAdmin ? seniorAttendance.present : (summary?.presentAttendance || 0);
+  const attendancePendingOrLate = isSeniorAdmin ? seniorAttendance.pending : (summary?.lateAttendance || 0);
+  const attendanceAbsent = isSeniorAdmin ? seniorAttendance.absent : (summary?.absentAttendance || 0);
+  const attendanceRate = isSeniorAdmin ? seniorAttendanceRate : (summary?.attendanceTurnoutRate || 0);
 
   const pendingApplicationsList = applications.filter(a => {
     const isPending = a.status === 'Pending Review' ||
@@ -177,8 +195,8 @@ export default function ModernDashboard() {
     },
     {
       title: 'Assembly Attendance',
-      value: `${summary?.totalAttendanceRecords || 0}`,
-      badge: `${summary?.attendanceTurnoutRate !== undefined ? summary.attendanceTurnoutRate : 100}% turnout`,
+      value: `${seniorAttendance.present}`,
+      badge: `${seniorAttendanceRate}% turnout`,
       trend: 'up',
       icon: Award,
       iconBg: 'bg-emerald-50 text-emerald-600 border border-emerald-100',
@@ -789,9 +807,9 @@ export default function ModernDashboard() {
                 <PieChart>
                   <Pie
                     data={[
-                      { name: 'Present', value: summary?.presentAttendance || 0 },
-                      { name: 'Late', value: summary?.lateAttendance || 0 },
-                      { name: 'Absent', value: summary?.absentAttendance || 0 },
+                      { name: 'Present', value: attendancePresent },
+                      { name: isSeniorAdmin ? 'Pending' : 'Late', value: attendancePendingOrLate },
+                      { name: 'Absent', value: attendanceAbsent },
                     ]}
                     cx="50%"
                     cy="50%"
@@ -811,13 +829,13 @@ export default function ModernDashboard() {
 
             <div className="w-full sm:w-[45%] space-y-3">
               <div className="rounded-xl bg-emerald-50 border border-emerald-100 p-3 text-center">
-                <p className="text-3xl font-black text-emerald-700">{summary?.attendanceTurnoutRate || 0}%</p>
+                <p className="text-3xl font-black text-emerald-700">{attendanceRate}%</p>
                 <p className="text-[11px] font-bold text-emerald-700 uppercase">Turnout Rate</p>
               </div>
               <div className="grid grid-cols-3 gap-2 text-center">
-                <div><p className="text-base font-bold text-emerald-700">{summary?.presentAttendance || 0}</p><p className="text-[10px] text-slate-500">Present</p></div>
-                <div><p className="text-base font-bold text-amber-600">{summary?.lateAttendance || 0}</p><p className="text-[10px] text-slate-500">Late</p></div>
-                <div><p className="text-base font-bold text-red-600">{summary?.absentAttendance || 0}</p><p className="text-[10px] text-slate-500">Absent</p></div>
+                <div><p className="text-base font-bold text-emerald-700">{attendancePresent}</p><p className="text-[10px] text-slate-500">Present</p></div>
+                <div><p className="text-base font-bold text-amber-600">{attendancePendingOrLate}</p><p className="text-[10px] text-slate-500">{isSeniorAdmin ? 'Pending' : 'Late'}</p></div>
+                <div><p className="text-base font-bold text-red-600">{attendanceAbsent}</p><p className="text-[10px] text-slate-500">Absent</p></div>
               </div>
             </div>
           </div>

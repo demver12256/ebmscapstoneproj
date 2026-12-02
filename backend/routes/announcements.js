@@ -162,7 +162,23 @@ function isAnnouncementForSenior(a, userRole = null, userId = null) {
   return false;
 }
 
+function isDswdFourPsFdsAnnouncement(a) {
+  const creatorRole = a.CreatedBy?.role;
+  if (!['admin', 'staff', 'barangay'].includes(creatorRole)) return false;
+
+  let targetPrograms = a.target_programs || [];
+  if (typeof targetPrograms === 'string') {
+    try { targetPrograms = JSON.parse(targetPrograms); } catch (e) { targetPrograms = [targetPrograms]; }
+  }
+  const targetText = Array.isArray(targetPrograms) ? targetPrograms.join(' ') : String(targetPrograms || '');
+  const text = `${a.title || ''} ${a.program || ''} ${a.sector || ''} ${targetText}`.toLowerCase();
+  return /\b4\s*ps\b|\bfds\b|family development session/.test(text);
+}
+
 function isAnnouncementForPwd(a, userRole = null, userId = null) {
+  // DSWD 4Ps/FDS notices should not be routed into the PWD announcement workspace,
+  // even when an old record still has notify_pwd enabled.
+  if (isDswdFourPsFdsAnnouncement(a)) return false;
   const isAuthor = (userId && a.created_by_user_id === userId) || ['pwd_admin', 'pwd_staff'].includes(a.CreatedBy?.role);
   if (isAuthor) return true;
   if (userId && a.assigned_staff_id === userId) return true;
@@ -1252,7 +1268,7 @@ router.get('/:id', async (req, res, next) => {
         {
           model: User,
           as: 'CreatedBy',
-          attributes: ['id', 'first_name', 'last_name', 'email'],
+          attributes: ['id', 'first_name', 'last_name', 'email', 'role'],
         },
         {
           model: AnnouncementRecipient,
@@ -1325,7 +1341,7 @@ router.get('/:id', async (req, res, next) => {
       const isAssigned = announcement.assigned_staff_id === req.user.id;
       const isNotified = req.user.role === 'pwd_admin' && Boolean(announcement.notify_pwd);
       const isTargeted = isAnnouncementForPwd(announcement, req.user.role, req.user.id);
-      if (!isAuthor && !isAssigned && !isNotified && !isTargeted) {
+      if (isDswdFourPsFdsAnnouncement(announcement) || (!isAuthor && !isAssigned && !isNotified && !isTargeted)) {
         return res.status(403).json({
           success: false,
           message: 'Access denied: PWD Admin was not notified for this announcement.',
