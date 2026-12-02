@@ -92,6 +92,15 @@ const GROUNDED_FAQ_REPLIES = {
   admin_announcements: 'Sa Announcement Management, gumawa o mag-edit ng announcement. Sa Notification Scope & Inter-Office Coordination, piliin lamang ang OSCA / Senior Citizen Admin o PDAO / PWD Admin kung kailangan silang abisuhan, pagkatapos sundin ang Publish & Notify o Save as Draft. Ang target audience at inter-office notification ay magkahiwalay na setting.'
 };
 
+const INTENT_STOP_WORDS = new Set([
+  'paano', 'pano', 'ano', 'anu', 'anong', 'saan', 'san', 'kailan', 'kelan', 'alin', 'bakit',
+  'ba', 'po', 'nga', 'na', 'ng', 'ang', 'sa', 'para', 'ni', 'nina', 'nang', 'at', 'o',
+  'ito', 'iyan', 'iyon', 'yung', 'ako', 'ikaw', 'siya', 'mo', 'ko', 'nyo', 'iyo', 'namin',
+  'natin', 'rin', 'din', 'lang', 'pa', 'the', 'a', 'an', 'to', 'of', 'for', 'on', 'in',
+  'how', 'what', 'when', 'where', 'why', 'can', 'could', 'would', 'do', 'does', 'did',
+  'please', 'tell', 'me', 'you', 'about', 'is', 'are', 'was', 'were'
+]);
+
 const CHAT_ROLE_GUIDANCE = {
   admin: 'The authenticated user is a DSWD Administrator. Their available tools include beneficiary and barangay records, programs, distributions, assistance requests, interventions, announcements, messages, reports, user management, and logs.',
   mswdo_admin: 'The authenticated user is an MSWDO Administrator. Their available tools include beneficiary and barangay records, distributions, assistance requests, announcements, messages, reports, and user management. Do not describe DSWD Programs or system logs as their menu.',
@@ -213,9 +222,10 @@ async function generateGroqReply(query, matchedKnowledge, chatContext) {
     : 'No specific FAQ topic matched this question.';
   const systemInstruction = [
     'You are BeneAid Assistant, a concise help chatbot for the Emergency Beneficiary Management System (EBMS) in Bongabong, Oriental Mindoro.',
-    'Reply in the same language as the user; for Filipino or Taglish questions, answer in Filipino or Taglish and do not switch to English. Be warm, direct, and concise; answer the specific question first and give numbered steps for how-to questions.',
+    'Sound like an approachable, patient helpdesk person having a real conversation. Reply in the user’s language; for Filipino or Taglish questions, use natural Filipino or Taglish. Answer the exact question first. Keep casual questions to one or two natural sentences; use short numbered steps only when the user asks how to do a process. Do not recite the whole system guide, add unnecessary warnings, or end every answer by telling the user to contact an office.',
+    'Simple everyday conversation such as greetings, thanks, the current time, or the current date may be answered naturally even if it is not about BeneAid. Do not force a BeneAid redirect onto a straightforward question. For BeneAid questions, explain the relevant feature in plain language and give the next useful action.',
     'Use the verified product guide below to answer questions about real BeneAid pages and functions. When a verified answer is supplied for the matched topic, treat it as the source of truth and explain it naturally in your own words. Do not contradict it or add unsupported policy details.',
-    `Use this server-verified audience and page context to choose relevant features and navigation: ${chatContext}`,
+    `Use this server-verified audience and page context only when it is relevant to the question; it must not distract from or replace the user’s actual question: ${chatContext}`,
     'For a landing-page visitor, keep quick help focused on the system overview and registration. For a beneficiary, explain beneficiary features and navigation; only mention QR Pass and approved portal tools as currently usable when the account is approved. For admin/staff, explain the authenticated role’s functions and the current page. If a user asks about a function outside their role, explain which role handles it and what they can do instead.',
     'Never invent eligibility, required documents, benefit amounts, payout methods, schedules, office hours, addresses, phone numbers, approval timelines, or claim rules. Use live data only when the server has returned it. If the guide gives a system behavior, explain it directly before advising where to check an account-specific or event-specific detail; do not use a generic “I am not sure” reply when a verified fact is available.',
     'Do not claim that you can change account data, submit requests, approve applications, or inspect an individual record. Guide the user to the appropriate signed-in page.',
@@ -1103,7 +1113,7 @@ function normalizeText(text) {
 function findBestMatch(userQuery) {
   const raw = userQuery.toLowerCase().trim();
   const normalized = normalizeText(userQuery);
-  const words = normalized.split(' ').filter(w => w.length > 1);
+  const words = [...new Set(normalized.split(' ').filter((word) => word.length > 2 && !INTENT_STOP_WORDS.has(word)))];
 
   let bestMatch = null;
   let highestScore = 0;
@@ -1132,17 +1142,13 @@ function findBestMatch(userQuery) {
       }
     }
 
-    // 3. Token Overlap Score
-    let tokenOverlap = 0;
-    for (const kw of item.keywords) {
-      const kwWords = normalizeText(kw).split(' ');
-      for (const w of words) {
-        if (kwWords.includes(w)) {
-          tokenOverlap += 1;
-        }
-      }
-    }
-    score += Math.min(tokenOverlap * 2, 10);
+    // 3. Match only distinct, meaningful terms; question words such as "paano" and "ano"
+    // must never cause unrelated FAQs to outrank the actual topic.
+    const intentWords = new Set(item.keywords
+      .flatMap((keyword) => normalizeText(keyword).split(' '))
+      .filter((word) => word.length > 2 && !INTENT_STOP_WORDS.has(word)));
+    const tokenOverlap = words.filter((word) => intentWords.has(word)).length;
+    score += tokenOverlap > 0 ? Math.min(4 + ((tokenOverlap - 1) * 4), 10) : 0;
 
     if (score > highestScore) {
       highestScore = score;
@@ -1160,7 +1166,6 @@ router.post('/chat', authenticateChatUser, async (req, res) => {
     const { message = '' } = req.body;
     const query = String(message).trim();
     const chatPage = normalizeChatPage(req.body?.page);
-    const chatContext = await buildChatAudienceContext(req.chatUser, chatPage);
 
     // Welcome Greeting when query is empty
     if (!query) {
@@ -1171,8 +1176,40 @@ router.post('/chat', authenticateChatUser, async (req, res) => {
       });
     }
 
-    const lowerQuery = query.toLowerCase();
     const normalizedQuery = normalizeText(query);
+
+    // Answer simple questions about the current local time/date directly and accurately.
+    const isCurrentTimeQuestion = /^(?:anong oras(?: na| ngayon)?(?: ba)?(?: po)?|oras(?: na| ngayon)?(?: po)?|what time is it(?: now)?|whats the time(?: now)?|current time)$/i.test(normalizedQuery);
+    if (isCurrentTimeQuestion) {
+      const currentTime = new Intl.DateTimeFormat('en-PH', {
+        timeZone: 'Asia/Manila',
+        hour: 'numeric',
+        minute: '2-digit',
+      }).format(new Date());
+      return res.json({
+        success: true,
+        reply: `${currentTime} na ngayon sa Bongabong.`,
+        suggestedQuestions: ['Ano ang BeneAid?', 'Ano ang mga pangunahing feature ng system?']
+      });
+    }
+
+    const isCurrentDateQuestion = /^(?:anong araw(?: na)?(?: ngayon)?(?: po)?|anong petsa(?: na)?(?: ngayon)?(?: po)?|petsa ngayon(?: po)?|what day is it(?: today)?|whats todays date|current date|todays date)$/i.test(normalizedQuery);
+    if (isCurrentDateQuestion) {
+      const currentDate = new Intl.DateTimeFormat('fil-PH', {
+        timeZone: 'Asia/Manila',
+        weekday: 'long',
+        month: 'long',
+        day: 'numeric',
+        year: 'numeric',
+      }).format(new Date());
+      return res.json({
+        success: true,
+        reply: `Ngayong ${currentDate} sa Pilipinas.`,
+        suggestedQuestions: ['Ano ang BeneAid?', 'Ano ang mga pangunahing feature ng system?']
+      });
+    }
+
+    const chatContext = await buildChatAudienceContext(req.chatUser, chatPage);
 
     // Count only barangay records currently configured in EBMS; do not guess the municipality-wide total.
     const asksBarangayCount = /\b(ilan|ilang|bilang|how many|number of)\b/i.test(normalizedQuery)

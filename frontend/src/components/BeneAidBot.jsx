@@ -5,7 +5,7 @@ import { beneficiaryApi, botApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 
 const LANDING_EXPERIENCE = {
-  greeting: 'Magandang araw! Ako si BeneAid Assistant. Ang BeneAid ay system para matulungan ang beneficiaries at staff sa pag-asikaso ng records, applications, assistance, announcements, at iba pang serbisyo. Ano ang gusto mong malaman tungkol sa system?',
+  greeting: 'Kumusta! Ako si BeneAid Assistant. Pwede mong itanong kung ano ang BeneAid, ano ang magagawa mo rito, o paano magsimula.',
   suggestions: [
     'Ano ang BeneAid?',
     'Ano ang mga pangunahing feature ng system?',
@@ -105,8 +105,8 @@ function getBotExperience(user, pathname, beneficiaryStatus) {
     return {
       key: `beneficiary:${isApproved ? 'approved' : isRejected ? 'rejected' : 'pending'}:${pageKey}`,
       greeting: isApproved
-        ? 'Kumusta! Maaari kitang gabayan sa beneficiary portal—QR Pass, assistance records, requests, attendance, profile, at notifications. Ano ang gusto mong hanapin?'
-        : 'Kumusta! Maaari kitang tulungan intindihin ang beneficiary application, application status, at mga susunod na hakbang. Ano ang gusto mong malaman?',
+        ? `Kumusta! Ano'ng kailangan mong gawin${canUsePage ? ` sa ${page.label}` : ''}? Tutulungan kitang hanapin ang tamang feature sa beneficiary portal.`
+        : 'Kumusta! May tanong ka ba tungkol sa application o sa susunod na gagawin? Tutulungan kitang alamin kung saan magsisimula.',
       suggestions
     };
   }
@@ -121,7 +121,7 @@ function getBotExperience(user, pathname, beneficiaryStatus) {
 
   return {
     key: `${user.role}:${pageKey || 'portal'}`,
-    greeting: `Kumusta! Ikaw ay naka-login bilang ${roleExperience.label}. Maaari kitang gabayan sa mga function at feature ng iyong mga page${canUsePage ? `, kasama ang ${page.label}` : ''}. Ano ang gusto mong malaman?`,
+    greeting: `Kumusta! Ano'ng kailangan mong gawin ngayon? Maaari kitang i-guide sa ${canUsePage ? `${page.label} page at ` : ''}mga feature na available sa ${roleExperience.label} account mo.`,
     suggestions
   };
 }
