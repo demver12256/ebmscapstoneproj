@@ -702,11 +702,6 @@ export default function AnnouncementManagementPage() {
     }
 
     const annPrograms = Array.isArray(ann.target_programs) ? ann.target_programs : [];
-    const annTargetText = [ann.target_categories, ann.target_programs]
-      .flatMap((value) => Array.isArray(value) ? value : [value])
-      .filter(Boolean)
-      .join(' ')
-      .toLowerCase();
     const matchedCategories = activeAllowedCategories.filter((cat) => {
       const catProgIds = mapCategoriesToProgramIds([cat], programs);
       return catProgIds.some((id) => annPrograms.includes(id));
@@ -740,8 +735,8 @@ export default function AnnouncementManagementPage() {
       target_barangays: parsedTargetBarangays,
       target_sitios: parsedTargetSitios,
       notify_mswdo: !!ann.notify_mswdo,
-      notify_senior: !!ann.notify_senior || annTargetText.includes('senior') || annTargetText.includes('osca') || annTargetText.includes('pension'),
-      notify_pwd: !!ann.notify_pwd || annTargetText.includes('pwd') || annTargetText.includes('disabil') || annTargetText.includes('pdao'),
+      notify_senior: !!ann.notify_senior,
+      notify_pwd: !!ann.notify_pwd,
       assigned_staff_id: ann.assigned_staff_id || '',
     });
     setIsModalOpen(true);

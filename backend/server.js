@@ -340,6 +340,8 @@ connectDatabase()
     await createDefaultAdmin();
     const { clear4PsFdsCoordinationNotifications } = require('./scripts/clear_4ps_fds_coordination_notifications');
     await clear4PsFdsCoordinationNotifications();
+    const { clearSeniorAssemblyCoordinationNotifications } = require('./scripts/clear_senior_assembly_coordination_notifications');
+    await clearSeniorAssemblyCoordinationNotifications();
     // Rename legacy meeting announcement titles to updated designations requested by user
     try {
       const { Announcement } = require('./db');
