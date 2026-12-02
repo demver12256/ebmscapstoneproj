@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { 
   X, Users, Clock, Eye, EyeOff, AlertTriangle, FileCheck, ShieldAlert, 
@@ -38,6 +38,7 @@ export default function BeneficiaryListPage() {
 
   // Viewing Beneficiary Details State
   const [viewingBeneficiary, setViewingBeneficiary] = useState(null);
+  const openedSearchBeneficiaryRef = useRef(null);
   const [brokenPhotos, setBrokenPhotos] = useState({});
   const [rfidInput, setRfidInput] = useState('');
   const [rfidSaving, setRfidSaving] = useState(false);
@@ -222,15 +223,6 @@ export default function BeneficiaryListPage() {
     }
   }, [user?.role, user?.barangay_id]);
 
-  useEffect(() => {
-    if (location.state?.selectedBeneficiaryId && beneficiaries.length > 0) {
-      const target = beneficiaries.find(b => b.id === Number(location.state.selectedBeneficiaryId));
-      if (target) {
-        handleViewBeneficiary(target);
-      }
-    }
-  }, [location.state?.selectedBeneficiaryId, beneficiaries]);
-
   const openPendingModal = async () => {
     if (!canManageApplications) return;
     setShowPendingModal(true);
@@ -379,6 +371,20 @@ export default function BeneficiaryListPage() {
       }
     });
   };
+
+  useEffect(() => {
+    const selectedBeneficiaryId = Number(location.state?.selectedBeneficiaryId);
+    if (!Number.isFinite(selectedBeneficiaryId) || beneficiaries.length === 0) return;
+
+    const activationKey = `${user?.id || ''}:${location.key}:${selectedBeneficiaryId}`;
+    if (openedSearchBeneficiaryRef.current === activationKey) return;
+
+    const target = beneficiaries.find((b) => b.id === selectedBeneficiaryId);
+    if (!target) return;
+
+    openedSearchBeneficiaryRef.current = activationKey;
+    handleViewBeneficiary(target);
+  }, [location.key, location.state?.selectedBeneficiaryId, beneficiaries, user?.id, handleViewBeneficiary]);
 
   const getRfidPermission = (ben) => {
     if (!ben || !user) return { canRegister: false, sectorName: '', message: '' };
