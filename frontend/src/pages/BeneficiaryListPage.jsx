@@ -1689,6 +1689,22 @@ export default function BeneficiaryListPage() {
                           <span className="text-slate-500">Contact Number:</span>
                           <span className="font-semibold text-slate-800">{viewingBeneficiary.contact_number || '—'}</span>
                         </div>
+                        {/pwd|disabilit/i.test(String(viewingBeneficiary.category || '')) && (
+                          <>
+                            <div className="flex justify-between items-start gap-3 py-1 border-b border-slate-100">
+                              <span className="text-slate-500 shrink-0">Type of Disability:</span>
+                              <span className="font-semibold text-slate-800 text-right">{viewingBeneficiary.type_of_disability || 'Not provided'}</span>
+                            </div>
+                            <div className="flex justify-between items-start gap-3 py-1 border-b border-slate-100">
+                              <span className="text-slate-500 shrink-0">Specific Condition:</span>
+                              <span className="font-semibold text-slate-800 text-right">{viewingBeneficiary.specific_disability || 'Not provided'}</span>
+                            </div>
+                            <div className="flex justify-between items-start gap-3 py-1 border-b border-slate-100">
+                              <span className="text-slate-500 shrink-0">Cause of Disability:</span>
+                              <span className="font-semibold text-slate-800 text-right">{viewingBeneficiary.disability_cause || 'Not provided'}</span>
+                            </div>
+                          </>
+                        )}
                         <div className="flex justify-between py-1">
                           <span className="text-slate-500">IP Classification:</span>
                           <span className="font-semibold text-slate-800">{viewingBeneficiary.ip_classification || 'Non-IP'}</span>
