@@ -27,34 +27,32 @@ async function generateGeminiReply(query, matchedKnowledge) {
   const knowledgeContext = matchedKnowledge
     ? `Relevant approved BeneAid help article:\nTopic: ${matchedKnowledge.title}\nAnswer: ${matchedKnowledge.reply}`
     : 'No matching approved help article was found for this question.';
+  const systemInstruction = [
+    'You are BeneAid Assistant, a concise help chatbot for the Emergency Beneficiary Management System (EBMS) in Bongabong, Oriental Mindoro.',
+    'Reply in the same language as the user, using clear Filipino by default. Keep answers short and practical.',
+    'Use the approved help article below when it applies. Do not invent local requirements, eligibility rules, benefit amounts, schedules, application statuses, contact details, or other official facts.',
+    'If the supplied information does not answer a local or account-specific question, say that you cannot confirm it and direct the user to their barangay or the relevant municipal office.',
+    'Do not request passwords, one-time codes, beneficiary IDs, phone numbers, or medical and financial details. Do not reveal or infer private information about any beneficiary.',
+    'Stay focused on EBMS, beneficiary services, and municipal assistance. Politely redirect unrelated requests.',
+    knowledgeContext,
+  ].join('\n\n');
 
   const response = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+    'https://generativelanguage.googleapis.com/v1beta/interactions',
     {
       method: 'POST',
       timeout: 12000,
       headers: {
         'Content-Type': 'application/json',
         'x-goog-api-key': apiKey,
+        'Api-Revision': '2026-05-20',
       },
       body: JSON.stringify({
-        systemInstruction: {
-          parts: [{
-            text: [
-              'You are BeneAid Assistant, a concise help chatbot for the Emergency Beneficiary Management System (EBMS) in Bongabong, Oriental Mindoro.',
-              'Reply in the same language as the user, using clear Filipino by default. Keep answers short and practical.',
-              'Use the approved help article below when it applies. Do not invent local requirements, eligibility rules, benefit amounts, schedules, application statuses, contact details, or other official facts.',
-              'If the supplied information does not answer a local or account-specific question, say that you cannot confirm it and direct the user to their barangay or the relevant municipal office.',
-              'Do not request passwords, one-time codes, beneficiary IDs, phone numbers, or medical and financial details. Do not reveal or infer private information about any beneficiary.',
-              'Stay focused on EBMS, beneficiary services, and municipal assistance. Politely redirect unrelated requests.',
-              knowledgeContext,
-            ].join('\n\n'),
-          }],
-        },
-        contents: [{ role: 'user', parts: [{ text: query }] }],
-        generationConfig: {
-          temperature: 0.35,
-          maxOutputTokens: 450,
+        model,
+        input: query,
+        system_instruction: systemInstruction,
+        generation_config: {
+          max_output_tokens: 450,
         },
       }),
     }
@@ -66,10 +64,14 @@ async function generateGeminiReply(query, matchedKnowledge) {
     throw new Error(`Gemini API request failed: ${status}`);
   }
 
-  const reply = (payload?.candidates?.[0]?.content?.parts || [])
-    .map((part) => part.text || '')
-    .join('\n')
-    .trim();
+  const reply = typeof payload?.output_text === 'string'
+    ? payload.output_text.trim()
+    : (payload?.steps || [])
+      .filter((step) => step.type === 'model_output')
+      .flatMap((step) => step.content || [])
+      .map((part) => part.text || '')
+      .join('\n')
+      .trim();
 
   return reply || null;
 }
