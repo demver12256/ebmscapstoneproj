@@ -26,6 +26,68 @@ const applyAnnouncementCategoryScope = (where, role) => {
   }
 };
 
+const parseAnnouncementTargets = (value) => {
+  if (Array.isArray(value)) return value.map(String);
+  if (typeof value !== 'string' || !value.trim()) return [];
+  try {
+    const parsed = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed.map(String) : [String(parsed)];
+  } catch {
+    return [value];
+  }
+};
+
+const getScopedReportAnnouncementIds = async (user, extraWhere = {}) => {
+  const where = { ...extraWhere };
+  if (!isSeniorRole(user.role) && !isPwdRole(user.role)) {
+    applyAnnouncementCategoryScope(where, user.role);
+  }
+
+  const announcements = await Announcement.findAll({
+    where,
+    attributes: [
+      'id', 'title', 'program', 'sector', 'target_programs',
+      'created_by_user_id', 'assigned_staff_id', 'notify_senior', 'notify_pwd',
+    ],
+    include: [{ model: User, as: 'CreatedBy', attributes: ['role'] }],
+  });
+
+  const scoped = announcements.filter((announcement) => {
+    const creatorRole = announcement.CreatedBy?.role;
+    const creatorIsDswd = ['admin', 'staff', 'barangay'].includes(creatorRole);
+    const audience = parseAnnouncementTargets(announcement.target_programs).map((target) => target.toLowerCase());
+    const title = String(announcement.title || '').toLowerCase();
+    const content = `${title} ${announcement.program || ''} ${announcement.sector || ''} ${audience.join(' ')}`.toLowerCase();
+    const isDswdFourPsFds = creatorIsDswd && (/\b4\s*ps\b|\bfds\b|family development session/.test(content));
+    const isAuthor = Number(announcement.created_by_user_id) === Number(user.id);
+    const isAssigned = Number(announcement.assigned_staff_id) === Number(user.id);
+
+    if (isSeniorRole(user.role)) {
+      if (isDswdFourPsFds) return false;
+      const isSeniorAuthor = ['senior_citizen_admin', 'senior_citizen_staff'].includes(creatorRole);
+      const targetMatch = audience.some((target) => target.includes('senior'));
+      const titleMatch = title.includes('senior') || title.includes('osca');
+      const isNotified = user.role === 'senior_citizen_admin'
+        && (Boolean(announcement.notify_senior) || targetMatch || titleMatch);
+      return isSeniorAuthor || isAuthor || isAssigned || isNotified;
+    }
+
+    if (isPwdRole(user.role)) {
+      if (isDswdFourPsFds) return false;
+      const isPwdAuthor = ['pwd_admin', 'pwd_staff'].includes(creatorRole);
+      const targetMatch = audience.some((target) => target.includes('pwd') || target.includes('disabil'));
+      const titleMatch = title.includes('pwd') || title.includes('pdao');
+      const isNotified = user.role === 'pwd_admin'
+        && (Boolean(announcement.notify_pwd) || targetMatch || titleMatch);
+      return isPwdAuthor || isAuthor || isAssigned || isNotified;
+    }
+
+    return true;
+  });
+
+  return scoped.map((announcement) => announcement.id);
+};
+
 const router = express.Router();
 router.use(authenticate);
 
@@ -337,42 +399,54 @@ router.get('/summary', authorize('admin', 'staff', 'barangay', 'mswdo_admin', 'm
     });
 
     // ── Attendance stats ──
-    let announcementScopeIds = null;
-    let attendanceWhere = {};
-    const scopeWhere = {};
-    applyAnnouncementCategoryScope(scopeWhere, req.user.role);
-    const scopedAnnouncements = await Announcement.findAll({
-      where: scopeWhere,
-      attributes: ['id'],
-    });
-    announcementScopeIds = scopedAnnouncements.map(a => a.id);
-    if (announcementScopeIds.length > 0) {
-      attendanceWhere.announcement_id = { [Op.in]: announcementScopeIds };
-    } else {
-      attendanceWhere.announcement_id = { [Op.in]: [-1] };
+    const announcementScopeIds = await getScopedReportAnnouncementIds(req.user);
+    const attendanceWhere = {
+      announcement_id: { [Op.in]: announcementScopeIds.length ? announcementScopeIds : [-1] },
+    };
+    const attendanceBeneficiaryWhere = { ...beneficiaryWhere };
+    if (['admin', 'staff', 'barangay'].includes(req.user.role)) {
+      attendanceBeneficiaryWhere.category = { [Op.like]: '%4Ps%' };
     }
+    const attendanceBeneficiaryInclude = [{
+      model: Beneficiary,
+      attributes: [],
+      where: attendanceBeneficiaryWhere,
+      required: true,
+    }];
     const presentAttendance = await Attendance.count({
-      where: { ...attendanceWhere, status: { [Op.in]: ['Present', 'present'] } }
+      where: { ...attendanceWhere, status: { [Op.in]: ['Present', 'present'] } },
+      include: attendanceBeneficiaryInclude,
     });
     const lateAttendance = await Attendance.count({
-      where: { ...attendanceWhere, status: { [Op.in]: ['Late', 'late'] } }
+      where: { ...attendanceWhere, status: { [Op.in]: ['Late', 'late'] } },
+      include: attendanceBeneficiaryInclude,
     });
-    const absentWhere = { attendance_status: 'Absent' };
-    if (announcementScopeIds && announcementScopeIds.length > 0) {
-      absentWhere.announcement_id = { [Op.in]: announcementScopeIds };
-    }
-    const absentAttendance = await AnnouncementRecipient.count({ where: absentWhere });
+    const absentWhere = {
+      attendance_status: 'Absent',
+      announcement_id: { [Op.in]: announcementScopeIds.length ? announcementScopeIds : [-1] },
+    };
+    const absentAttendance = await AnnouncementRecipient.count({
+      where: absentWhere,
+      include: [{
+        model: Beneficiary,
+        as: 'Beneficiary',
+        attributes: [],
+        where: attendanceBeneficiaryWhere,
+        required: true,
+      }],
+    });
     const totalAttendanceRecords = presentAttendance + lateAttendance + absentAttendance;
     const attendanceTurnoutRate = totalAttendanceRecords > 0
       ? Math.round(((presentAttendance + lateAttendance) / totalAttendanceRecords) * 100)
       : 0;
 
     // ── Announcement stats ──
-    let announceWhere = {};
-    applyAnnouncementCategoryScope(announceWhere, req.user.role);
-    const totalAnnouncements = await Announcement.count({ where: announceWhere });
-    const publishedAnnouncements = await Announcement.count({ where: { ...announceWhere, status: 'published' } });
-    const completedAnnouncements = await Announcement.count({ where: { ...announceWhere, status: 'completed' } });
+    const scopedAnnouncementWhere = {
+      id: { [Op.in]: announcementScopeIds.length ? announcementScopeIds : [-1] },
+    };
+    const totalAnnouncements = announcementScopeIds.length;
+    const publishedAnnouncements = await Announcement.count({ where: { ...scopedAnnouncementWhere, status: 'published' } });
+    const completedAnnouncements = await Announcement.count({ where: { ...scopedAnnouncementWhere, status: 'completed' } });
 
     res.json({
       success: true,
@@ -1239,8 +1313,7 @@ router.get('/table/attendance', authorize('admin', 'staff', 'barangay', 'mswdo_a
     const barangayId = req.user.barangay_id;
     const { barangay_id: qBarangay, category, start_date, end_date, page = 1, limit = 10 } = req.query;
 
-    const announcementScopeWhere = {};
-    applyAnnouncementCategoryScope(announcementScopeWhere, req.user.role);
+    const announcementScopeIds = await getScopedReportAnnouncementIds(req.user);
 
     const benWhere = {};
     const effectiveBarangay = isBarangayScoped && barangayId ? barangayId : qBarangay;
@@ -1263,10 +1336,9 @@ router.get('/table/attendance', authorize('admin', 'staff', 'barangay', 'mswdo_a
       benWhere.category = { [Op.like]: `%${category}%` };
     }
 
-    const attendanceWhere = {};
-    if (Object.keys(announcementScopeWhere).length > 0) {
-      attendanceWhere.announcement_id = { [Op.in]: (await Announcement.findAll({ where: announcementScopeWhere, attributes: ['id'] })).map(a => a.id) };
-    }
+    const attendanceWhere = {
+      announcement_id: { [Op.in]: announcementScopeIds.length ? announcementScopeIds : [-1] },
+    };
     if (start_date && end_date) {
       attendanceWhere.attendance_date = { [Op.between]: [start_date, end_date] };
     } else if (start_date) {
@@ -1281,8 +1353,8 @@ router.get('/table/attendance', authorize('admin', 'staff', 'barangay', 'mswdo_a
         {
           model: Beneficiary,
           attributes: ['id', 'first_name', 'last_name', 'category'],
-          where: Object.keys(benWhere).length > 0 ? benWhere : undefined,
-          required: Object.keys(benWhere).length > 0,
+          where: Reflect.ownKeys(benWhere).length > 0 ? benWhere : undefined,
+          required: Reflect.ownKeys(benWhere).length > 0,
           include: [{ model: Barangay, attributes: ['id', 'barangay_name'] }],
         },
         { model: Announcement, as: 'Announcement', attributes: ['id', 'title', 'event_date'], required: false },
@@ -1290,10 +1362,10 @@ router.get('/table/attendance', authorize('admin', 'staff', 'barangay', 'mswdo_a
       order: [['attendance_date', 'DESC'], ['createdAt', 'DESC']],
     });
 
-    const absentWhere = { attendance_status: 'Absent' };
-    if (Object.keys(announcementScopeWhere).length > 0) {
-      absentWhere.announcement_id = { [Op.in]: (await Announcement.findAll({ where: announcementScopeWhere, attributes: ['id'] })).map(a => a.id) };
-    }
+    const absentWhere = {
+      attendance_status: 'Absent',
+      announcement_id: { [Op.in]: announcementScopeIds.length ? announcementScopeIds : [-1] },
+    };
 
     const absentRows = await AnnouncementRecipient.findAll({
       where: absentWhere,
@@ -1302,8 +1374,8 @@ router.get('/table/attendance', authorize('admin', 'staff', 'barangay', 'mswdo_a
           model: Beneficiary,
           as: 'Beneficiary',
           attributes: ['id', 'first_name', 'last_name', 'category'],
-          where: Object.keys(benWhere).length > 0 ? benWhere : undefined,
-          required: Object.keys(benWhere).length > 0,
+          where: Reflect.ownKeys(benWhere).length > 0 ? benWhere : undefined,
+          required: Reflect.ownKeys(benWhere).length > 0,
           include: [{ model: Barangay, attributes: ['id', 'barangay_name'] }],
         },
         { model: Announcement, attributes: ['id', 'title', 'event_date'], required: false },
@@ -1378,7 +1450,8 @@ router.get('/table/announcements', authorize('admin', 'staff', 'barangay', 'mswd
       where.event_date = { [Op.lte]: end_date };
     }
 
-    applyAnnouncementCategoryScope(where, req.user.role);
+    const scopedAnnouncementIds = await getScopedReportAnnouncementIds(req.user, where);
+    where.id = { [Op.in]: scopedAnnouncementIds.length ? scopedAnnouncementIds : [-1] };
 
     let allAnnouncements = await Announcement.findAll({
       where,
@@ -1578,8 +1651,7 @@ router.get('/export/attendance', authorize('admin', 'staff', 'barangay', 'mswdo_
     const barangayId = req.user.barangay_id;
     const { barangay_id: qBarangay, category, start_date, end_date } = req.query;
 
-    const announcementScopeWhere = {};
-    applyAnnouncementCategoryScope(announcementScopeWhere, req.user.role);
+    const announcementScopeIds = await getScopedReportAnnouncementIds(req.user);
 
     const benWhere = {};
     const effectiveBarangay = isBarangayScoped && barangayId ? barangayId : qBarangay;
@@ -1601,10 +1673,9 @@ router.get('/export/attendance', authorize('admin', 'staff', 'barangay', 'mswdo_
       benWhere.category = { [Op.like]: `%${category}%` };
     }
 
-    const attendanceWhere = {};
-    if (Object.keys(announcementScopeWhere).length > 0) {
-      attendanceWhere.announcement_id = { [Op.in]: (await Announcement.findAll({ where: announcementScopeWhere, attributes: ['id'] })).map(a => a.id) };
-    }
+    const attendanceWhere = {
+      announcement_id: { [Op.in]: announcementScopeIds.length ? announcementScopeIds : [-1] },
+    };
     if (start_date && end_date) {
       attendanceWhere.attendance_date = { [Op.between]: [start_date, end_date] };
     } else if (start_date) {
@@ -1619,8 +1690,8 @@ router.get('/export/attendance', authorize('admin', 'staff', 'barangay', 'mswdo_
         {
           model: Beneficiary,
           attributes: ['first_name', 'last_name', 'category'],
-          where: Object.keys(benWhere).length > 0 ? benWhere : undefined,
-          required: Object.keys(benWhere).length > 0,
+          where: Reflect.ownKeys(benWhere).length > 0 ? benWhere : undefined,
+          required: Reflect.ownKeys(benWhere).length > 0,
           include: [{ model: Barangay, attributes: ['barangay_name'] }],
         },
         { model: Announcement, as: 'Announcement', attributes: ['title', 'event_date'], required: false },
@@ -1628,10 +1699,10 @@ router.get('/export/attendance', authorize('admin', 'staff', 'barangay', 'mswdo_
       order: [['attendance_date', 'DESC']],
     });
 
-    const absentWhere = { attendance_status: 'Absent' };
-    if (Object.keys(announcementScopeWhere).length > 0) {
-      absentWhere.announcement_id = { [Op.in]: (await Announcement.findAll({ where: announcementScopeWhere, attributes: ['id'] })).map(a => a.id) };
-    }
+    const absentWhere = {
+      attendance_status: 'Absent',
+      announcement_id: { [Op.in]: announcementScopeIds.length ? announcementScopeIds : [-1] },
+    };
 
     const absentRecords = await AnnouncementRecipient.findAll({
       where: absentWhere,
@@ -1640,8 +1711,8 @@ router.get('/export/attendance', authorize('admin', 'staff', 'barangay', 'mswdo_
           model: Beneficiary,
           as: 'Beneficiary',
           attributes: ['first_name', 'last_name', 'category'],
-          where: Object.keys(benWhere).length > 0 ? benWhere : undefined,
-          required: Object.keys(benWhere).length > 0,
+          where: Reflect.ownKeys(benWhere).length > 0 ? benWhere : undefined,
+          required: Reflect.ownKeys(benWhere).length > 0,
           include: [{ model: Barangay, attributes: ['barangay_name'] }],
         },
         { model: Announcement, attributes: ['title', 'event_date'], required: false },
@@ -1702,7 +1773,8 @@ router.get('/export/announcements', authorize('admin', 'staff', 'barangay', 'msw
       where.event_date = { [Op.lte]: end_date };
     }
 
-    applyAnnouncementCategoryScope(where, req.user.role);
+    const scopedAnnouncementIds = await getScopedReportAnnouncementIds(req.user, where);
+    where.id = { [Op.in]: scopedAnnouncementIds.length ? scopedAnnouncementIds : [-1] };
 
     let allAnnouncements = await Announcement.findAll({
       where,

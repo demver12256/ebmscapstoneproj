@@ -150,11 +150,9 @@ export default function PwdAdminPage() {
       // 5. Announcements (PWD sector assemblies & orientations)
       if (annRes.status === 'fulfilled') {
         const rawAnn = annRes.value.data?.data || [];
-        const pwdAnn = rawAnn.filter(a => {
-          const t = `${a.title} ${a.program || ''} ${a.sector || ''} ${a.target_categories || ''}`.toLowerCase();
-          return t.includes('pwd') || t.includes('pdao') || t.includes('disabilit');
-        });
-        setAnnouncements(pwdAnn.length > 0 ? pwdAnn : rawAnn);
+        // The API already scopes announcements for the signed-in PWD account.
+        // Do not fall back to unrelated sector announcements when that list is empty.
+        setAnnouncements(rawAnn);
       }
 
       // 6. Assistance Requests
