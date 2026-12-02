@@ -342,7 +342,10 @@ export default function DashboardPage() {
   const getRequiredFilesList = (cat, schoolChildrenAnswer = hasSchoolChildren) => {
     const normalizedCategory = String(cat || '').toLowerCase();
     const hasSchoolAgedChildren = schoolChildrenAnswer === true || schoolChildrenAnswer === 1 || schoolChildrenAnswer === '1';
-    const list = [];
+    const list = [
+      { name: 'Valid ID', required: true },
+      { name: 'National ID', required: true },
+    ];
     if (normalizedCategory.includes('4ps')) {
       list.push({ name: 'Barangay Certificate of Residency or Indigency', required: true });
       if (hasSchoolAgedChildren) {
@@ -387,7 +390,6 @@ export default function DashboardPage() {
     const docsUploaded = beneficiary?.Documents || [];
     const visibleSubmittedDocs = docsUploaded.filter((doc) => ![
       'Valid Government ID / National ID',
-      'National ID',
       'PSA Birth Certificate',
       'PSA Birth Certificate (if needed)',
       'PSA Birth Certificate (proving 60+ years old)'
@@ -702,7 +704,7 @@ export default function DashboardPage() {
                 </div>
                 <div>
                   <h2 className="text-xl font-bold text-slate-900">Step 2: Upload Required Documents</h2>
-                  <p className="text-xs text-slate-500 mt-1">Upload required certificates in PDF, JPG, JPEG, or PNG format. Max size: 10MB.</p>
+                  <p className="text-xs text-slate-500 mt-1">Upload each required document in PDF, Word, JPG, JPEG, or PNG format. Max size: 10MB each.</p>
                 </div>
               </div>
 

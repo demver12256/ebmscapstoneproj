@@ -1077,7 +1077,7 @@ router.post('/me/submit', authorize('beneficiary'), async (req, res, next) => {
       || submittedSchoolChildrenValue === 1
       || submittedSchoolChildrenValue === '1'
       || submittedSchoolChildrenValue === 'true';
-    const requiredDocumentTypes = [];
+    const requiredDocumentTypes = ['Valid ID', 'National ID'];
     if (isFourPs) {
       requiredDocumentTypes.push('Barangay Certificate of Residency or Indigency');
       if (hasSchoolAgedChildren) {
