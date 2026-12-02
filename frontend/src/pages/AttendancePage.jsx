@@ -1,19 +1,39 @@
 import { useEffect, useState } from 'react';
 import Card from '../components/ui/Card';
 import Table from '../components/ui/Table';
-import { attendanceApi } from '../services/api';
+import { attendanceApi, announcementApi } from '../services/api';
+import { useAuth } from '../context/AuthContext';
+import { isPwdAnnouncementVisibleToUser, isSeniorAnnouncementVisibleToUser } from '../utils/announcementAudience';
 
 export default function AttendancePage() {
+  const { user } = useAuth();
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
   useEffect(() => {
     const load = async () => {
+      if (!user) return;
       setLoading(true);
       try {
         const response = await attendanceApi.list();
-        setRecords(response.data.data || []);
+        let attendanceRecords = response.data.data || [];
+
+        if (['pwd_admin', 'pwd_staff', 'senior_citizen_admin', 'senior_citizen_staff'].includes(user?.role)) {
+          const announcementResponse = await announcementApi.list();
+          const announcements = announcementResponse.data?.data || [];
+          const visibleAnnouncements = announcements.filter((announcement) => (
+            user.role === 'pwd_admin' || user.role === 'pwd_staff'
+              ? isPwdAnnouncementVisibleToUser(announcement, user)
+              : isSeniorAnnouncementVisibleToUser(announcement, user)
+          ));
+          const visibleAnnouncementIds = new Set(visibleAnnouncements.map((announcement) => Number(announcement.id)));
+          attendanceRecords = attendanceRecords.filter((record) => (
+            record.announcement_id && visibleAnnouncementIds.has(Number(record.announcement_id))
+          ));
+        }
+
+        setRecords(attendanceRecords);
       } catch (err) {
         setError(err.message || 'Unable to load attendance logs');
       } finally {
@@ -21,7 +41,7 @@ export default function AttendancePage() {
       }
     };
     load();
-  }, []);
+  }, [user]);
 
   const columns = [
     { header: 'Event', accessor: 'event_name' },
