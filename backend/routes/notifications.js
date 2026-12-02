@@ -28,11 +28,19 @@ router.get('/', async (req, res, next) => {
       checkAndProcessExpiredDistributions().catch((e) => console.error('Error in checkAndProcessExpiredDistributions:', e)),
       autoCompleteExpiredAnnouncements().catch((e) => console.error('Error in autoCompleteExpiredAnnouncements:', e)),
     ]);
+    const requestedLimit = Number.parseInt(req.query.limit, 10);
+    const requestedOffset = Number.parseInt(req.query.offset, 10);
+    const limit = Number.isInteger(requestedLimit) && requestedLimit > 0
+      ? Math.min(requestedLimit, 200)
+      : 50;
+    const offset = Number.isInteger(requestedOffset) && requestedOffset > 0 ? requestedOffset : 0;
     let notifications = await Notification.findAll({
       where: { user_id: req.user.id },
       order: [['created_at', 'DESC']],
-      limit: 50,
+      limit,
+      offset,
     });
+    const hasMore = notifications.length === limit;
 
     // Guard for Barangay Staff: Strictly verify announcement_staff notifications belong to their barangay,
     // UNLESS the staff member was explicitly assigned as the facilitator (assigned_staff_id)
@@ -68,7 +76,13 @@ router.get('/', async (req, res, next) => {
       notifications = validNotifications;
     }
 
-    res.json({ success: true, data: notifications });
+    res.json({
+      success: true,
+      data: notifications,
+      // The staff guard may remove invalid rows from the returned page; use the
+      // number of surviving rows so offset paging does not skip later records.
+      pagination: { has_more: hasMore, next_offset: offset + notifications.length },
+    });
   } catch (error) {
     next(error);
   }

@@ -243,7 +243,7 @@ export const announcementApi = {
 };
 
 export const notificationApi = {
-  list: () => apiClient.get('/notifications'),
+  list: (params) => apiClient.get('/notifications', { params }),
   unreadCount: () => apiClient.get('/notifications/unread-count'),
   markAsRead: (id) => apiClient.patch(`/notifications/${id}/read`),
   markAllAsRead: () => apiClient.patch('/notifications/mark-all-read'),

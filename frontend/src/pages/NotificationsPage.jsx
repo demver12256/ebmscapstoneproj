@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Bell,
   CheckCircle2,
@@ -15,17 +16,24 @@ import {
   UserCheck,
   XCircle,
 } from 'lucide-react';
-import { announcementApi, notificationApi } from '../services/api';
+import { announcementApi, notificationApi, beneficiaryApi, assistanceRequestApi, messageApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 
 export default function NotificationsPage() {
   const { user } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
   const [announcements, setAnnouncements] = useState([]);
   const [notifications, setNotifications] = useState([]);
+  const [bellItems, setBellItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [activeTab, setActiveTab] = useState('all');
-  const [viewMode, setViewMode] = useState('announcements'); // 'announcements' or 'notifications'
+  const [viewMode, setViewMode] = useState('notifications'); // Open See All on the received notification inbox
+
+  useEffect(() => {
+    if (location.state?.viewMode) setViewMode(location.state.viewMode);
+  }, [location.key, location.state?.viewMode]);
 
   const fetchAnnouncements = useCallback(async () => {
     setLoading(true);
@@ -66,17 +74,121 @@ export default function NotificationsPage() {
 
   const fetchNotifications = useCallback(async () => {
     try {
-      const res = await notificationApi.list();
-      setNotifications(res.data?.data || []);
+      const pageSize = 200;
+      const allNotifications = [];
+      let offset = 0;
+      while (true) {
+        const res = await notificationApi.list({ limit: pageSize, offset });
+        const batch = res.data?.data || [];
+        allNotifications.push(...batch);
+        if (!res.data?.pagination?.has_more) break;
+        offset = res.data.pagination.next_offset;
+      }
+      setNotifications(allNotifications);
     } catch (err) {
       console.error('Failed to load notifications:', err);
     }
   }, []);
 
+  const fetchBellItems = useCallback(async () => {
+    const role = user?.role;
+    if (!role) {
+      setBellItems([]);
+      return;
+    }
+    const canReviewApps = ['admin', 'staff', 'barangay', 'senior_citizen_admin', 'senior_citizen_staff', 'pwd_admin', 'pwd_staff'].includes(role);
+    const canReviewAssistance = ['admin', 'staff', 'barangay', 'mswdo_admin', 'mswdo_staff'].includes(role);
+    const emptyResponse = { data: { data: [] } };
+    const [appsResult, assistanceResult, messagesResult] = await Promise.allSettled([
+      canReviewApps ? beneficiaryApi.listApplications() : Promise.resolve(emptyResponse),
+      canReviewAssistance ? assistanceRequestApi.list() : Promise.resolve(emptyResponse),
+      messageApi.unreadCount(),
+    ]);
+    const pendingStatus = (status) => ['pending', 'pending review', 'pending_review', 'under review', 'under_review'].includes(String(status || '').toLowerCase());
+    const items = [];
+
+    if (appsResult.status === 'fulfilled' && canReviewApps) {
+      const apps = appsResult.value.data?.data || [];
+      const relevantApps = apps.filter((app) => {
+        if (!pendingStatus(app.status)) return false;
+        const category = String(app.category || '').toLowerCase();
+        if (['admin', 'staff', 'barangay'].includes(role)) return category.includes('4ps') || category.includes('pantawid');
+        if (role === 'senior_citizen_admin' || role === 'senior_citizen_staff') return category.includes('senior');
+        if (role === 'pwd_admin' || role === 'pwd_staff') return category.includes('pwd') || category.includes('disabilit');
+        return false;
+      });
+      relevantApps.forEach((app) => {
+        const name = [app.first_name, app.last_name].filter(Boolean).join(' ') || 'Beneficiary';
+        items.push({
+          id: `pending-application-${app.id}`,
+          title: 'Pending beneficiary application',
+          message: `${name} submitted a beneficiary application for ${app.category || 'program review'}.`,
+          type: 'application',
+          reference_type: 'pending_application',
+          created_at: app.updatedAt || app.updated_at || app.createdAt || app.created_at || null,
+          is_read: false,
+          status: app.status,
+          action_path: '/dashboard/beneficiaries?pending=true',
+          action_label: 'Review application',
+          action_state: { openPending: true },
+          synthetic: true,
+        });
+      });
+    }
+
+    if (assistanceResult.status === 'fulfilled' && canReviewAssistance) {
+      const requests = assistanceResult.value.data?.data || [];
+      const relevantRequests = requests.filter((request) => {
+        if (!pendingStatus(request.status)) return false;
+        if (['admin', 'staff', 'barangay'].includes(role)) return request.agency === 'DSWD';
+        return request.agency === 'MSWDO';
+      });
+      relevantRequests.forEach((request) => {
+        const name = [
+          request.Beneficiary?.first_name || request.User?.first_name,
+          request.Beneficiary?.last_name || request.User?.last_name,
+        ].filter(Boolean).join(' ') || 'Beneficiary';
+        items.push({
+          id: `pending-assistance-${request.id}`,
+          title: 'Pending assistance request',
+          message: `${name} requested ${request.type || 'assistance'}${request.priority ? ` (${request.priority} priority)` : ''}.`,
+          type: 'assistance',
+          reference_type: 'pending_assistance',
+          created_at: request.updatedAt || request.updated_at || request.createdAt || request.created_at || null,
+          is_read: false,
+          status: request.status,
+          action_path: '/dashboard/assistance-requests',
+          action_label: 'Review request',
+          synthetic: true,
+        });
+      });
+    }
+
+    if (messagesResult.status === 'fulfilled') {
+      const unreadMessages = messagesResult.value.data?.data?.count || messagesResult.value.data?.count || 0;
+      if (unreadMessages > 0) {
+        items.push({
+          id: 'unread-messages-summary',
+          title: 'Unread messages',
+          message: `You have ${unreadMessages} unread message${unreadMessages === 1 ? '' : 's'} in your inbox.`,
+          type: 'message',
+          reference_type: 'message',
+          is_read: false,
+          action_path: '/dashboard/messages',
+          action_label: 'View messages',
+          synthetic: true,
+        });
+      }
+    }
+
+    setBellItems(items);
+  }, [user?.role]);
+
   useEffect(() => {
     fetchAnnouncements();
     fetchNotifications();
-  }, [fetchAnnouncements, fetchNotifications]);
+    fetchBellItems();
+  }, [fetchAnnouncements, fetchNotifications, fetchBellItems]);
 
   const handleMarkAnnouncementAsRead = async (annId) => {
     try {
@@ -140,6 +252,11 @@ export default function NotificationsPage() {
 
   // Pure system notifications (assistance, applications, distributions, profile/account notices)
   const systemNotifications = notifications.filter((n) => !isAnnouncementItem(n));
+  const allReceivedNotifications = [...notifications, ...bellItems].sort((a, b) => {
+    const timeA = new Date(a.created_at || a.createdAt || 0).getTime() || 0;
+    const timeB = new Date(b.created_at || b.createdAt || 0).getTime() || 0;
+    return timeB - timeA;
+  });
 
   // Announcement-related notifications (absence alerts, staff assignments, mswdo notices, etc.)
   const announcementNotifs = notifications.filter((n) => isAnnouncementItem(n));
@@ -182,11 +299,12 @@ export default function NotificationsPage() {
     return true;
   });
 
-  const filteredSystemNotifications = systemNotifications.filter((n) => {
+  const filteredReceivedNotifications = allReceivedNotifications.filter((n) => {
     if (activeTab === 'unread') return !n.is_read;
     if (activeTab === 'read') return n.is_read;
     return true;
   });
+  const unreadReceivedNotificationCount = allReceivedNotifications.filter((n) => !n.is_read).length;
 
   return (
     <div className="max-w-5xl mx-auto space-y-6 pb-12">
@@ -248,10 +366,10 @@ export default function NotificationsPage() {
             viewMode === 'notifications' ? 'bg-dswd-blue text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'
           }`}
         >
-          <span>🔔 System Notifications ({systemNotifications.length})</span>
-          {unreadSystemNotificationCount > 0 && (
+          <span>🔔 Received Notifications ({allReceivedNotifications.length})</span>
+          {unreadReceivedNotificationCount > 0 && (
             <span className="ml-1 bg-red-500 text-white text-xs font-black px-2 py-0.5 rounded-full">
-              {unreadSystemNotificationCount}
+              {unreadReceivedNotificationCount}
             </span>
           )}
         </button>
@@ -266,7 +384,7 @@ export default function NotificationsPage() {
               activeTab === 'all' ? 'bg-dswd-blue text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'
             }`}
           >
-            All ({viewMode === 'announcements' ? totalEventItemsCount : systemNotifications.length})
+            All ({viewMode === 'announcements' ? totalEventItemsCount : allReceivedNotifications.length})
           </button>
           <button
             onClick={() => setActiveTab('unread')}
@@ -274,7 +392,7 @@ export default function NotificationsPage() {
               activeTab === 'unread' ? 'bg-dswd-blue text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'
             }`}
           >
-            Unread ({viewMode === 'announcements' ? unreadEventAnnouncementsCount : unreadSystemNotificationCount})
+            Unread ({viewMode === 'announcements' ? unreadEventAnnouncementsCount : unreadReceivedNotificationCount})
           </button>
           <button
             onClick={() => setActiveTab('read')}
@@ -301,6 +419,7 @@ export default function NotificationsPage() {
             onClick={() => {
               fetchAnnouncements();
               fetchNotifications();
+              fetchBellItems();
             }}
             className="p-2 text-slate-500 hover:text-dswd-blue rounded-lg hover:bg-slate-100 transition"
             title="Refresh"
@@ -323,15 +442,15 @@ export default function NotificationsPage() {
         </div>
       ) : viewMode === 'notifications' ? (
         /* SYSTEM NOTIFICATIONS VIEW */
-        filteredSystemNotifications.length === 0 ? (
+        filteredReceivedNotifications.length === 0 ? (
           <div className="bg-white border border-slate-200 rounded-2xl p-12 text-center text-slate-500 shadow-sm">
             <Bell className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-            <p className="font-bold text-slate-800 text-lg">No System Notifications</p>
+            <p className="font-bold text-slate-800 text-lg">No Notifications Received</p>
             <p className="text-xs text-slate-500 mt-1">You're all caught up! No system alerts at this time.</p>
           </div>
         ) : (
           <div className="space-y-3">
-            {filteredSystemNotifications.map((notif) => (
+            {filteredReceivedNotifications.map((notif) => (
               <div
                 key={notif.id}
                 className={`bg-white border rounded-2xl p-5 transition shadow-sm ${
@@ -346,10 +465,16 @@ export default function NotificationsPage() {
                       ? 'bg-emerald-100' 
                       : notif.type === 'assistance'
                       ? 'bg-purple-100'
+                      : notif.type === 'application'
+                      ? 'bg-amber-100'
                       : 'bg-blue-100'
                   }`}>
                     {notif.type === 'distribution' ? (
                       <CheckCircle2 className="w-6 h-6 text-emerald-600" />
+                    ) : notif.type === 'application' ? (
+                      <UserCheck className="w-6 h-6 text-amber-600" />
+                    ) : notif.type === 'assistance' ? (
+                      <AlertCircle className="w-6 h-6 text-purple-600" />
                     ) : (
                       <Bell className="w-6 h-6 text-blue-600" />
                     )}
@@ -357,7 +482,7 @@ export default function NotificationsPage() {
 
                   <div className="flex-1 space-y-2">
                     <div className="flex items-start justify-between gap-2">
-                      <h3 className="font-black text-slate-900 text-lg">{notif.title}</h3>
+                      <h3 className="font-black text-slate-900 text-lg">{notif.title || 'Notification'}</h3>
                       {!notif.is_read && (
                         <span className="bg-red-500 text-white text-[10px] font-black uppercase px-2 py-0.5 rounded-full">
                           NEW
@@ -365,14 +490,26 @@ export default function NotificationsPage() {
                       )}
                     </div>
 
-                    <p className="text-sm text-slate-700 leading-relaxed">{notif.message}</p>
+                    <p className="text-sm text-slate-700 leading-relaxed">{notif.message || 'You have a new notification.'}</p>
+                    {notif.status && (
+                      <span className="inline-flex rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-800">
+                        {notif.status}
+                      </span>
+                    )}
 
                     <div className="flex items-center justify-between pt-2 border-t border-slate-100">
                       <span className="text-xs text-slate-400">
-                        {new Date(notif.created_at || notif.createdAt).toLocaleString()}
+                        {(notif.created_at || notif.createdAt) ? new Date(notif.created_at || notif.createdAt).toLocaleString() : ''}
                       </span>
 
-                      {!notif.is_read && (
+                      {notif.synthetic && notif.action_path ? (
+                        <button
+                          onClick={() => navigate(notif.action_path, { state: notif.action_state })}
+                          className="flex items-center gap-1.5 bg-dswd-blue hover:bg-blue-800 text-white font-bold px-3 py-1 rounded-lg text-xs transition"
+                        >
+                          {notif.action_label || 'Open'}
+                        </button>
+                      ) : !notif.is_read ? (
                         <button
                           onClick={() => handleMarkNotificationAsRead(notif.id)}
                           className="flex items-center gap-1.5 bg-dswd-blue hover:bg-blue-800 text-white font-bold px-3 py-1 rounded-lg text-xs transition"
@@ -380,6 +517,8 @@ export default function NotificationsPage() {
                           <Check className="w-3 h-3" />
                           Mark as Read
                         </button>
+                      ) : (
+                        <span className="text-xs font-semibold text-emerald-700">Read</span>
                       )}
                     </div>
                   </div>

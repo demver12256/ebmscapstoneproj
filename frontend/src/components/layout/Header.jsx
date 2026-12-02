@@ -742,7 +742,7 @@ export default function Header({ mobileMenuOpen = false, onOpenMobileMenu }) {
                 <button
                   onClick={() => {
                     setShowDropdown(false);
-                    navigate('/dashboard/notifications');
+                    navigate('/dashboard/notifications', { state: { viewMode: 'notifications' } });
                   }}
                   className="w-full flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-sm font-bold text-blue-600 hover:bg-blue-50 transition"
                 >
