@@ -3,7 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { ResponsiveContainer, AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, PieChart, Pie, Cell } from 'recharts';
 import { dashboardApi, beneficiaryApi, announcementApi, barangayApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
-import { isSeniorAnnouncementVisibleToUser } from '../utils/announcementAudience';
+import { isPwdAnnouncementVisibleToUser, isSeniorAnnouncementVisibleToUser } from '../utils/announcementAudience';
 import { 
   Users, TrendingUp, FileText, 
   Clock, CheckCircle, XCircle,
@@ -128,23 +128,26 @@ export default function ModernDashboard() {
           ? ((summary.fourPsCount || 0) + (summary.seniorCitizensCount || 0) + (summary.pwdCount || 0) || summary.totalBeneficiaries || 0)
           : 0;
   const totalDistributedFunds = summary?.totalDistributedFunds || 0;
-  const seniorAttendance = isSeniorAdmin
-    ? announcements
-      .filter((announcement) => isSeniorAnnouncementVisibleToUser(announcement, user))
-      .reduce((totals, announcement) => ({
+  const summarizeAnnouncementAttendance = (visibleAnnouncements) => visibleAnnouncements.reduce((totals, announcement) => ({
         recipients: totals.recipients + (Number(announcement.recipient_count) || 0),
         present: totals.present + (Number(announcement.present_count) || 0),
         pending: totals.pending + (Number(announcement.pending_count) || 0),
         absent: totals.absent + (Number(announcement.absent_count) || 0),
-      }), { recipients: 0, present: 0, pending: 0, absent: 0 })
+      }), { recipients: 0, present: 0, pending: 0, absent: 0 });
+  const seniorAttendance = isSeniorAdmin
+    ? summarizeAnnouncementAttendance(announcements.filter((announcement) => isSeniorAnnouncementVisibleToUser(announcement, user)))
     : null;
-  const seniorAttendanceRate = seniorAttendance?.recipients
-    ? Math.round((seniorAttendance.present / seniorAttendance.recipients) * 100)
+  const pwdAttendance = isPwdAdmin
+    ? summarizeAnnouncementAttendance(announcements.filter((announcement) => isPwdAnnouncementVisibleToUser(announcement, user)))
+    : null;
+  const sectorAttendance = seniorAttendance || pwdAttendance;
+  const sectorAttendanceRate = sectorAttendance?.recipients
+    ? Math.round((sectorAttendance.present / sectorAttendance.recipients) * 100)
     : 0;
-  const attendancePresent = isSeniorAdmin ? seniorAttendance.present : (summary?.presentAttendance || 0);
-  const attendancePendingOrLate = isSeniorAdmin ? seniorAttendance.pending : (summary?.lateAttendance || 0);
-  const attendanceAbsent = isSeniorAdmin ? seniorAttendance.absent : (summary?.absentAttendance || 0);
-  const attendanceRate = isSeniorAdmin ? seniorAttendanceRate : (summary?.attendanceTurnoutRate || 0);
+  const attendancePresent = sectorAttendance ? sectorAttendance.present : (summary?.presentAttendance || 0);
+  const attendancePendingOrLate = sectorAttendance ? sectorAttendance.pending : (summary?.lateAttendance || 0);
+  const attendanceAbsent = sectorAttendance ? sectorAttendance.absent : (summary?.absentAttendance || 0);
+  const attendanceRate = sectorAttendance ? sectorAttendanceRate : (summary?.attendanceTurnoutRate || 0);
 
   const pendingApplicationsList = applications.filter(a => {
     const isPending = a.status === 'Pending Review' ||
@@ -196,7 +199,7 @@ export default function ModernDashboard() {
     {
       title: 'Assembly Attendance',
       value: `${seniorAttendance.present}`,
-      badge: `${seniorAttendanceRate}% turnout`,
+      badge: `${sectorAttendanceRate}% turnout`,
       trend: 'up',
       icon: Award,
       iconBg: 'bg-emerald-50 text-emerald-600 border border-emerald-100',
@@ -236,8 +239,8 @@ export default function ModernDashboard() {
     },
     {
       title: 'Meeting Attendance',
-      value: `${summary?.totalAttendanceRecords || 0}`,
-      badge: `${summary?.attendanceTurnoutRate !== undefined ? summary.attendanceTurnoutRate : 100}% turnout`,
+      value: `${pwdAttendance.present}`,
+      badge: `${sectorAttendanceRate}% turnout`,
       trend: 'up',
       icon: Award,
       iconBg: 'bg-emerald-50 text-emerald-600 border border-emerald-100',
@@ -808,7 +811,7 @@ export default function ModernDashboard() {
                   <Pie
                     data={[
                       { name: 'Present', value: attendancePresent },
-                      { name: isSeniorAdmin ? 'Pending' : 'Late', value: attendancePendingOrLate },
+                      { name: (isSeniorAdmin || isPwdAdmin) ? 'Pending' : 'Late', value: attendancePendingOrLate },
                       { name: 'Absent', value: attendanceAbsent },
                     ]}
                     cx="50%"
@@ -834,7 +837,7 @@ export default function ModernDashboard() {
               </div>
               <div className="grid grid-cols-3 gap-2 text-center">
                 <div><p className="text-base font-bold text-emerald-700">{attendancePresent}</p><p className="text-[10px] text-slate-500">Present</p></div>
-                <div><p className="text-base font-bold text-amber-600">{attendancePendingOrLate}</p><p className="text-[10px] text-slate-500">{isSeniorAdmin ? 'Pending' : 'Late'}</p></div>
+                <div><p className="text-base font-bold text-amber-600">{attendancePendingOrLate}</p><p className="text-[10px] text-slate-500">{(isSeniorAdmin || isPwdAdmin) ? 'Pending' : 'Late'}</p></div>
                 <div><p className="text-base font-bold text-red-600">{attendanceAbsent}</p><p className="text-[10px] text-slate-500">Absent</p></div>
               </div>
             </div>

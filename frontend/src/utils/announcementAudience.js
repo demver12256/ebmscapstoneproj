@@ -53,3 +53,22 @@ export const isSeniorAnnouncementVisibleToUser = (announcement, user) => {
 
   return isSeniorAuthor || isAssigned || isNotified;
 };
+
+export const isPwdAnnouncementVisibleToUser = (announcement, user) => {
+  if (isDswdFourPsFdsAnnouncement(announcement)) return false;
+
+  const isPwdAuthor = ['pwd_admin', 'pwd_staff'].includes(announcement?.CreatedBy?.role)
+    || Number(announcement?.created_by_user_id) === Number(user?.id);
+  const isAssigned = Number(announcement?.assigned_staff_id) === Number(user?.id);
+  const targets = flattenValues(announcement?.target_programs);
+  const textMatch = targets.some((target) => {
+    const normalized = target.toLowerCase();
+    return normalized.includes('pwd') || normalized.includes('disabil');
+  });
+  const title = String(announcement?.title || '').toLowerCase();
+  const titleMatch = title.includes('pwd') || title.includes('pdao');
+  const isNotified = user?.role === 'pwd_admin'
+    && (Boolean(announcement?.notify_pwd) || textMatch || titleMatch);
+
+  return isPwdAuthor || isAssigned || isNotified;
+};

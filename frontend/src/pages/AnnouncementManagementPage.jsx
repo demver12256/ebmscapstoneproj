@@ -38,7 +38,7 @@ import { useAuth } from '../context/AuthContext';
 import { usePagination } from '../hooks/usePagination';
 import Pagination from '../components/ui/Pagination';
 import { getAnnouncementEndDateTime } from '../utils/announcementSchedule';
-import { isDswdFourPsFdsAnnouncement, isSeniorAnnouncementVisibleToUser } from '../utils/announcementAudience';
+import { isPwdAnnouncementVisibleToUser, isSeniorAnnouncementVisibleToUser } from '../utils/announcementAudience';
 
 export const TARGET_CATEGORIES = [
   '4Ps Household Beneficiaries',
@@ -499,16 +499,7 @@ export default function AnnouncementManagementPage() {
         if (isSeniorAdmin) {
           list = list.filter((a) => isSeniorAnnouncementVisibleToUser(a, user));
         } else if (isPwdAdmin) {
-          list = list.filter((a) => {
-            if (isDswdFourPsFdsAnnouncement(a)) return false;
-            const isPwdAuthor = ['pwd_admin', 'pwd_staff'].includes(a.CreatedBy?.role) || a.created_by_user_id === user?.id;
-            const isAssigned = a.assigned_staff_id === user?.id;
-            const targets = Array.isArray(a.target_programs) ? a.target_programs : [];
-            const textMatch = targets.some((t) => String(t).toLowerCase().includes('pwd') || String(t).toLowerCase().includes('disabil'));
-            const titleMatch = (a.title || '').toLowerCase().includes('pwd') || (a.title || '').toLowerCase().includes('pdao');
-            const isNotified = isPwdOnlyAdmin && (Boolean(a.notify_pwd) || textMatch || titleMatch);
-            return isPwdAuthor || isAssigned || isNotified;
-          });
+          list = list.filter((a) => isPwdAnnouncementVisibleToUser(a, user));
         } else {
           list = list.filter((a) => {
             const isAuthor = a.created_by_user_id === user?.id || a.CreatedBy?.id === user?.id;
