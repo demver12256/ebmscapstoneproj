@@ -150,7 +150,7 @@ export default function BeneAidBot() {
       const errorMsg = {
         id: Date.now() + 1,
         sender: 'bot',
-        text: 'Paumanhin, hindi maabot ang bot server sa ngayon. Pakisubukang muli o mag-login para makipag-ugnayan sa staff.',
+        text: err.response?.data?.reply || 'Paumanhin, hindi maabot ang bot server sa ngayon. Pakisubukang muli o mag-login para makipag-ugnayan sa staff.',
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       };
       setMessages((prev) => [...prev, errorMsg]);
@@ -268,7 +268,7 @@ export default function BeneAidBot() {
                 </div>
                 <p className="text-[11px] text-white/80 flex items-center gap-1">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block animate-ping"></span>
-                  Online • Beneficiary Helpdesk
+                  AI Helpdesk • Huwag magpadala ng sensitibong detalye
                 </p>
               </div>
             </div>
@@ -289,6 +289,8 @@ export default function BeneAidBot() {
               </button>
             </div>
           </div>
+
+          <div className="px-3 py-1.5 text-[9px] leading-snug text-slate-600 bg-blue-50 border-b border-blue-100">Kapag naka-configure ang Gemini, ipoproseso nito ang iyong tanong. Huwag magsama ng sensitibong personal, medikal, o pinansyal na detalye.</div>
 
           {/* Messages Area */}
           <div className="flex-1 overflow-y-auto p-4 space-y-3.5 bg-slate-50/60">

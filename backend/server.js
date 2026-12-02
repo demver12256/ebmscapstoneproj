@@ -100,7 +100,20 @@ const apiLimiter = rateLimit({
   },
 });
 
+const botChatLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => req.get('x-real-ip') || req.ip,
+  message: {
+    success: false,
+    reply: 'Masyadong maraming tanong sa chatbot. Maghintay muna nang kaunti bago sumubok ulit.',
+  },
+});
+
 app.use('/api', apiLimiter);
+app.use('/api/bot/chat', botChatLimiter);
 app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/barangays', barangayRoutes);
