@@ -24,7 +24,7 @@ const getScopedReportAnnouncementIds = async (user, extraWhere = {}) => {
   const announcements = await Announcement.findAll({
     where: extraWhere,
     attributes: [
-      'id', 'title', 'program', 'sector', 'target_programs',
+      'id', 'title', 'target_programs',
       'created_by_user_id', 'assigned_staff_id', 'notify_mswdo', 'notify_senior', 'notify_pwd',
     ],
     include: [{ model: User, as: 'CreatedBy', attributes: ['role'] }],
@@ -36,7 +36,7 @@ const getScopedReportAnnouncementIds = async (user, extraWhere = {}) => {
     const creatorIsMswdo = ['mswdo_admin', 'mswdo_staff', 'senior_citizen_admin', 'senior_citizen_staff', 'pwd_admin', 'pwd_staff'].includes(creatorRole);
     const audience = parseAnnouncementTargets(announcement.target_programs).map((target) => target.toLowerCase());
     const title = String(announcement.title || '').toLowerCase();
-    const content = `${title} ${announcement.program || ''} ${announcement.sector || ''} ${audience.join(' ')}`.toLowerCase();
+    const content = `${title} ${audience.join(' ')}`.toLowerCase();
     const isDswdFourPsFds = creatorIsDswd && (/\b4\s*ps\b|\bfds\b|family development session/.test(content));
     const isAuthor = Number(announcement.created_by_user_id) === Number(user.id);
     const isAssigned = Number(announcement.assigned_staff_id) === Number(user.id);
