@@ -9,23 +9,6 @@ const getIsBarangayScoped = (user) => {
   return Boolean(user?.barangay_id) && ['staff', 'barangay', 'senior_citizen_staff', 'pwd_staff'].includes(user?.role);
 };
 
-const applyAnnouncementCategoryScope = (where, role) => {
-  const targetPrograms = sequelize.cast(sequelize.col('Announcement.target_programs'), 'CHAR');
-  where[Op.and] = where[Op.and] || [];
-  if (isSeniorRole(role)) {
-    where[Op.and].push(sequelize.where(targetPrograms, { [Op.like]: '%Senior%' }));
-  } else if (isPwdRole(role)) {
-    where[Op.and].push({
-      [Op.or]: [
-        sequelize.where(targetPrograms, { [Op.like]: '%PWD%' }),
-        sequelize.where(targetPrograms, { [Op.like]: '%Disabilit%' }),
-      ],
-    });
-  } else if (['admin', 'staff', 'barangay'].includes(role)) {
-    where[Op.and].push(sequelize.where(targetPrograms, { [Op.like]: '%4Ps%' }));
-  }
-};
-
 const parseAnnouncementTargets = (value) => {
   if (Array.isArray(value)) return value.map(String);
   if (typeof value !== 'string' || !value.trim()) return [];
@@ -38,16 +21,11 @@ const parseAnnouncementTargets = (value) => {
 };
 
 const getScopedReportAnnouncementIds = async (user, extraWhere = {}) => {
-  const where = { ...extraWhere };
-  if (!isSeniorRole(user.role) && !isPwdRole(user.role)) {
-    applyAnnouncementCategoryScope(where, user.role);
-  }
-
   const announcements = await Announcement.findAll({
-    where,
+    where: extraWhere,
     attributes: [
       'id', 'title', 'program', 'sector', 'target_programs',
-      'created_by_user_id', 'assigned_staff_id', 'notify_senior', 'notify_pwd',
+      'created_by_user_id', 'assigned_staff_id', 'notify_mswdo', 'notify_senior', 'notify_pwd',
     ],
     include: [{ model: User, as: 'CreatedBy', attributes: ['role'] }],
   });
@@ -55,6 +33,7 @@ const getScopedReportAnnouncementIds = async (user, extraWhere = {}) => {
   const scoped = announcements.filter((announcement) => {
     const creatorRole = announcement.CreatedBy?.role;
     const creatorIsDswd = ['admin', 'staff', 'barangay'].includes(creatorRole);
+    const creatorIsMswdo = ['mswdo_admin', 'mswdo_staff', 'senior_citizen_admin', 'senior_citizen_staff', 'pwd_admin', 'pwd_staff'].includes(creatorRole);
     const audience = parseAnnouncementTargets(announcement.target_programs).map((target) => target.toLowerCase());
     const title = String(announcement.title || '').toLowerCase();
     const content = `${title} ${announcement.program || ''} ${announcement.sector || ''} ${audience.join(' ')}`.toLowerCase();
@@ -82,7 +61,17 @@ const getScopedReportAnnouncementIds = async (user, extraWhere = {}) => {
       return isPwdAuthor || isAuthor || isAssigned || isNotified;
     }
 
-    return true;
+    if (['mswdo_admin', 'mswdo_staff'].includes(user.role)) {
+      return creatorIsMswdo || isAuthor || isAssigned || (user.role === 'mswdo_admin' && Boolean(announcement.notify_mswdo));
+    }
+
+    // DSWD reports should match the DSWD announcements workspace. Program targets
+    // are stored as program IDs, so filtering JSON text for "4Ps" drops valid rows.
+    if (['admin', 'staff', 'barangay'].includes(user.role)) {
+      return !creatorIsMswdo;
+    }
+
+    return false;
   });
 
   return scoped.map((announcement) => announcement.id);
@@ -500,7 +489,7 @@ router.get('/summary', authorize('admin', 'staff', 'barangay', 'mswdo_admin', 'm
   }
 });
 
-router.get('/monthly-distribution', authorize('admin', 'staff', 'barangay'), async (req, res, next) => {
+router.get('/monthly-distribution', authorize('admin', 'staff', 'barangay', 'mswdo_admin', 'mswdo_staff', 'senior_citizen_admin', 'senior_citizen_staff', 'pwd_admin', 'pwd_staff'), async (req, res, next) => {
   try {
     const isMswdo = isMswdoRole(req.user.role);
     const isDswd = ['admin', 'staff', 'barangay'].includes(req.user.role);
@@ -732,7 +721,7 @@ router.get('/recent-distributions', authorize('admin', 'staff', 'barangay'), asy
   }
 });
 
-router.get('/distribution-status', authorize('admin', 'staff', 'barangay'), async (req, res, next) => {
+router.get('/distribution-status', authorize('admin', 'staff', 'barangay', 'mswdo_admin', 'mswdo_staff', 'senior_citizen_admin', 'senior_citizen_staff', 'pwd_admin', 'pwd_staff'), async (req, res, next) => {
   try {
     const isBarangayScoped = getIsBarangayScoped(req.user);
     const barangayId = req.user.barangay_id;
@@ -766,7 +755,7 @@ router.get('/distribution-status', authorize('admin', 'staff', 'barangay'), asyn
   }
 });
 
-router.get('/monthly-aid', authorize('admin', 'staff', 'barangay'), async (req, res, next) => {
+router.get('/monthly-aid', authorize('admin', 'staff', 'barangay', 'mswdo_admin', 'mswdo_staff', 'senior_citizen_admin', 'senior_citizen_staff', 'pwd_admin', 'pwd_staff'), async (req, res, next) => {
   try {
     const isBarangayScoped = getIsBarangayScoped(req.user);
     const barangayId = req.user.barangay_id;
@@ -1476,11 +1465,20 @@ router.get('/table/announcements', authorize('admin', 'staff', 'barangay', 'mswd
 
     if (category) {
       const catLower = category.toLowerCase();
+      const targetPrograms = await BenefitProgram.findAll({
+        attributes: ['id', 'name', 'eligibility_category'],
+      });
+      const targetProgramMap = new Map(targetPrograms.map((program) => [Number(program.id), `${program.name || ''} ${program.eligibility_category || ''}`.toLowerCase()]));
       allAnnouncements = allAnnouncements.filter(a => {
-        let cats = [];
-        try { cats = typeof a.target_programs === 'string' ? JSON.parse(a.target_programs) : (a.target_programs || []); } catch (e) { cats = [a.target_programs]; }
-        if (!Array.isArray(cats) || cats.length === 0) return true;
-        return cats.some(c => String(c).toLowerCase().includes(catLower));
+        const cats = parseAnnouncementTargets(a.target_programs);
+        if (cats.length === 0) return true;
+        return cats.some((target) => {
+          const targetText = `${target} ${targetProgramMap.get(Number(target)) || ''}`.toLowerCase();
+          if (catLower.includes('senior')) return targetText.includes('senior');
+          if (catLower.includes('pwd') || catLower.includes('disabilit')) return targetText.includes('pwd') || targetText.includes('disabilit');
+          if (catLower.includes('4ps') || catLower.includes('pantawid')) return targetText.includes('4ps') || targetText.includes('pantawid');
+          return targetText.includes(catLower);
+        });
       });
     }
 

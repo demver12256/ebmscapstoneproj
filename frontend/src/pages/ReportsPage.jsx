@@ -460,14 +460,15 @@ export default function ReportsPage() {
       if (dRange.end) params.end_date = dRange.end;
 
       // Always load summary + charts
-      const [summaryRes, statusRes, monthlyRes] = await Promise.all([
+      const [summaryResult, statusResult, monthlyResult] = await Promise.allSettled([
         reportsApi.summary(),
         reportsApi.distributionStatus(),
         reportsApi.monthlyAid(),
       ]);
-      setSummary(summaryRes.data.data || {});
-      setDistributionStatus(statusRes.data.data || []);
-      setMonthlyAid(monthlyRes.data.data || []);
+      if (summaryResult.status === 'rejected') throw summaryResult.reason;
+      setSummary(summaryResult.value.data.data || {});
+      setDistributionStatus(statusResult.status === 'fulfilled' ? (statusResult.value.data.data || []) : []);
+      setMonthlyAid(monthlyResult.status === 'fulfilled' ? (monthlyResult.value.data.data || []) : []);
 
       // Fetch table data based on selected report type with fallback
       if (effectiveRType === 'beneficiary') {
