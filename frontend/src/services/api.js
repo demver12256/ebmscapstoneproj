@@ -104,6 +104,7 @@ export const beneficiaryApi = {
   list: (params) => apiClient.get('/beneficiaries', { params }),
   getMe: () => apiClient.get('/beneficiaries/me'),
   getById: (id) => apiClient.get(`/beneficiaries/${id}`),
+  scannerLookup: (code) => apiClient.post('/beneficiaries/scanner-lookup', { code }),
   updateMe: (data) => apiClient.put('/beneficiaries/me', data),
   updateContact: (data) => apiClient.put('/beneficiaries/me/contact', data),
   update: (id, data) => apiClient.put(`/beneficiaries/${id}`, data),

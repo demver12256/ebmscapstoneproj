@@ -51,9 +51,9 @@ export default function Header({ mobileMenuOpen = false, onOpenMobileMenu }) {
   const isAdmin = ['admin', 'mswdo_admin', 'senior_citizen_admin', 'pwd_admin'].includes(user?.role);
   const isStaff = user?.role === 'staff' || user?.role === 'barangay';
   const adminScannerLabel = {
-    admin: '4Ps RFID Scanner',
-    senior_citizen_admin: 'Senior Citizen RFID Scanner',
-    pwd_admin: 'PWD RFID Scanner',
+    admin: '4Ps Beneficiary RFID Scanner',
+    senior_citizen_admin: 'Senior Citizen Beneficiary RFID Scanner',
+    pwd_admin: 'PWD Beneficiary RFID Scanner',
   }[user?.role];
 
   const filterPendingApps = useCallback((apps) => {
@@ -830,7 +830,7 @@ export default function Header({ mobileMenuOpen = false, onOpenMobileMenu }) {
 
                 {adminScannerLabel && (
                   <button
-                    onClick={() => { setShowUserMenu(false); navigate('/dashboard/rfid-scanner'); }}
+                    onClick={() => { setShowUserMenu(false); navigate('/dashboard/beneficiary-scanner'); }}
                     className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 transition"
                   >
                     <Smartphone className="h-4 w-4 text-blue-600" />

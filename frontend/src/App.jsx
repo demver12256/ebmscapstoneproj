@@ -12,6 +12,7 @@ import BarangayListPage from './pages/BarangayListPage';
 import DistributionPage from './pages/DistributionPage';
 import AttendancePage from './pages/AttendancePage';
 import RfidScannerPage from './pages/RfidScannerPage';
+import BeneficiaryRfidScannerPage from './pages/BeneficiaryRfidScannerPage';
 import RfidAttendancePage from './pages/RfidAttendancePage';
 import SmsPage from './pages/SmsPage';
 import LogsPage from './pages/LogsPage';
@@ -78,18 +79,15 @@ const AttendanceRouter = () => {
   return <AttendancePage />;
 };
 
-const RfidScannerRoute = () => {
+const BeneficiaryScannerRoute = () => {
   const { user } = useAuth();
-  const allowedRoles = [
-    'admin', 'senior_citizen_admin', 'pwd_admin',
-    'staff', 'barangay', 'mswdo_staff', 'senior_citizen_staff', 'pwd_staff',
-  ];
+  const allowedRoles = ['admin', 'senior_citizen_admin', 'pwd_admin'];
 
   if (!allowedRoles.includes(user?.role)) {
     return <Navigate to="/dashboard" replace />;
   }
 
-  return <RfidScannerPage />;
+  return <BeneficiaryRfidScannerPage />;
 };
 
 const AppRoutes = () => (
@@ -128,7 +126,8 @@ const AppRoutes = () => (
       <Route path="announcements" element={<AnnouncementManagementPage />} />
       <Route path="attendance" element={<AttendanceRouter />} />
       <Route path="my-attendance" element={<BeneficiaryAttendancePage />} />
-      <Route path="rfid-scanner" element={<RfidScannerRoute />} />
+      <Route path="rfid-scanner" element={<RfidScannerPage />} />
+      <Route path="beneficiary-scanner" element={<BeneficiaryScannerRoute />} />
       <Route path="rfid-attendance" element={<RfidAttendancePage />} />
       <Route path="announcement-scanner" element={<RfidAnnouncementScannerPage />} />
        <Route path="sms" element={<LogsPage defaultTab="sms" />} />

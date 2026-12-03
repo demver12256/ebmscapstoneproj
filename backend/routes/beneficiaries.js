@@ -1201,6 +1201,96 @@ router.post('/me/submit', authorize('beneficiary'), async (req, res, next) => {
   }
 });
 
+// Identify an approved beneficiary from an RFID card, QR pass, or beneficiary ID.
+// The lookup intentionally stays within the signed-in office's beneficiary sector.
+router.post('/scanner-lookup', async (req, res, next) => {
+  try {
+    const role = req.user?.role;
+    if (!['admin', 'senior_citizen_admin', 'pwd_admin'].includes(role)) {
+      return res.status(403).json({ success: false, message: 'This beneficiary scanner is not available for your account.' });
+    }
+
+    const code = String(req.body?.code || '').trim();
+    if (!code) {
+      return res.status(400).json({ success: false, message: 'I-tap o ilagay muna ang RFID, QR pass, o beneficiary ID.' });
+    }
+
+    const qrToken = Beneficiary.parseQrInput ? Beneficiary.parseQrInput(code) : null;
+    const identifierWhere = {
+      [Op.or]: [
+        { RFID_number: code },
+        { beneficiary_id_code: code },
+        { household_id_number: code },
+        { qr_token: code },
+        ...(qrToken ? [{ qr_token: qrToken }] : []),
+      ],
+    };
+
+    let categoryWhere;
+    if (role === 'admin') {
+      categoryWhere = {
+        [Op.or]: [
+          { category: { [Op.like]: '%4Ps%' } },
+          { category: { [Op.like]: '%Pantawid%' } },
+        ],
+      };
+    } else if (role === 'senior_citizen_admin') {
+      categoryWhere = { category: { [Op.like]: '%Senior%' } };
+    } else {
+      categoryWhere = {
+        [Op.or]: [
+          { category: { [Op.like]: '%PWD%' } },
+          { category: { [Op.like]: '%Disabilit%' } },
+        ],
+      };
+    }
+
+    const beneficiary = await Beneficiary.findOne({
+      where: {
+        status: 'Approved',
+        [Op.and]: [identifierWhere, categoryWhere],
+      },
+      include: [{ model: Barangay, attributes: ['id', 'barangay_name', 'barangay_code'] }],
+    });
+
+    if (!beneficiary) {
+      return res.status(404).json({
+        success: false,
+        message: 'Walang approved beneficiary na tumutugma sa RFID / QR / ID sa saklaw ng iyong opisina.',
+      });
+    }
+
+    const roleScopedBeneficiary = serializeBeneficiaryForRole(beneficiary, role);
+    return res.json({
+      success: true,
+      data: {
+        id: roleScopedBeneficiary.id,
+        first_name: roleScopedBeneficiary.first_name,
+        middle_name: roleScopedBeneficiary.middle_name,
+        last_name: roleScopedBeneficiary.last_name,
+        sex: roleScopedBeneficiary.sex,
+        birthdate: roleScopedBeneficiary.birthdate,
+        civil_status: roleScopedBeneficiary.civil_status,
+        category: roleScopedBeneficiary.category,
+        type_of_disability: roleScopedBeneficiary.type_of_disability,
+        specific_disability: roleScopedBeneficiary.specific_disability,
+        disability_cause: roleScopedBeneficiary.disability_cause,
+        address: roleScopedBeneficiary.address,
+        Barangay: roleScopedBeneficiary.Barangay,
+        ip_classification: roleScopedBeneficiary.ip_classification,
+        RFID_number: roleScopedBeneficiary.RFID_number,
+        contact_number: roleScopedBeneficiary.contact_number,
+        profile_picture: roleScopedBeneficiary.profile_picture,
+        status: roleScopedBeneficiary.status,
+        beneficiary_id_code: roleScopedBeneficiary.beneficiary_id_code,
+        household_id_number: roleScopedBeneficiary.household_id_number,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 // Get single application details
 router.get('/:id', authorize('admin', 'staff', 'barangay', 'beneficiary', 'mswdo_admin', 'mswdo_staff', 'senior_citizen_admin', 'senior_citizen_staff', 'pwd_admin', 'pwd_staff'), async (req, res, next) => {
   try {
