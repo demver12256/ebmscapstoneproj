@@ -78,6 +78,20 @@ const AttendanceRouter = () => {
   return <AttendancePage />;
 };
 
+const RfidScannerRoute = () => {
+  const { user } = useAuth();
+  const allowedRoles = [
+    'admin', 'senior_citizen_admin', 'pwd_admin',
+    'staff', 'barangay', 'mswdo_staff', 'senior_citizen_staff', 'pwd_staff',
+  ];
+
+  if (!allowedRoles.includes(user?.role)) {
+    return <Navigate to="/dashboard" replace />;
+  }
+
+  return <RfidScannerPage />;
+};
+
 const AppRoutes = () => (
   <Routes>
     <Route path="/" element={<LandingPage />} />
@@ -114,7 +128,7 @@ const AppRoutes = () => (
       <Route path="announcements" element={<AnnouncementManagementPage />} />
       <Route path="attendance" element={<AttendanceRouter />} />
       <Route path="my-attendance" element={<BeneficiaryAttendancePage />} />
-      <Route path="rfid-scanner" element={<RfidScannerPage />} />
+      <Route path="rfid-scanner" element={<RfidScannerRoute />} />
       <Route path="rfid-attendance" element={<RfidAttendancePage />} />
       <Route path="announcement-scanner" element={<RfidAnnouncementScannerPage />} />
        <Route path="sms" element={<LogsPage defaultTab="sms" />} />

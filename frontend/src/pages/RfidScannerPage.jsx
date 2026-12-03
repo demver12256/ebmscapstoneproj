@@ -1,10 +1,34 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { useAuth } from '../context/AuthContext';
 import { Smartphone, CheckCircle, AlertCircle, Clock, Download, Users, RefreshCw, QrCode, Camera, CameraOff, CreditCard } from 'lucide-react';
 import { Html5Qrcode } from 'html5-qrcode';
 import { distributionApi } from '../services/api';
 import * as XLSX from 'xlsx';
 
+const getAdminScannerScope = (role) => {
+  if (role === 'admin') return '4ps';
+  if (role === 'senior_citizen_admin') return 'senior';
+  if (role === 'pwd_admin') return 'pwd';
+  return null;
+};
+
+const matchesAdminScannerScope = (value, scope) => {
+  if (!scope) return true;
+  const normalized = String(value || '').toLowerCase();
+  if (scope === '4ps') return normalized.includes('4ps') || normalized.includes('pantawid');
+  if (scope === 'senior') return normalized.includes('senior') || normalized.includes('osca');
+  return normalized.includes('pwd') || normalized.includes('disabilit') || normalized.includes('pdao');
+};
+
+const eventScopeText = (event) => {
+  const explicitCategory = [event?.target_category, event?.Program?.eligibility_category]
+    .find(value => /4ps|pantawid|senior|osca|pwd|disabilit|pdao/i.test(String(value || '')));
+  return explicitCategory || [event?.title, event?.Program?.name, event?.Program?.code].filter(Boolean).join(' ');
+};
+
 export default function RfidScannerPage() {
+  const { user } = useAuth();
+  const adminScannerScope = getAdminScannerScope(user?.role);
   const [distributionEvents, setDistributionEvents] = useState([]);
   const [selectedEvent, setSelectedEvent] = useState('');
   const [qualifiedBeneficiaries, setQualifiedBeneficiaries] = useState([]);
@@ -24,7 +48,7 @@ export default function RfidScannerPage() {
   const cameraCaptureInputRef = useRef(null);
   const isProcessingScanRef = useRef(false);
 
-  const fetchDistributionEvents = async () => {
+  const fetchDistributionEvents = useCallback(async () => {
     try {
       console.log('Fetching distribution events...');
       setRefreshing(true);
@@ -35,8 +59,9 @@ export default function RfidScannerPage() {
       console.log('All events:', allEvents);
       
       // Filter events that are scheduled or ongoing
-      const availableEvents = allEvents.filter(
-        event => event.status === 'scheduled' || event.status === 'ongoing'
+      const availableEvents = allEvents.filter(event =>
+        (event.status === 'scheduled' || event.status === 'ongoing') &&
+        matchesAdminScannerScope(eventScopeText(event), adminScannerScope)
       );
       console.log('Available events (scheduled/ongoing):', availableEvents);
       
@@ -49,11 +74,11 @@ export default function RfidScannerPage() {
     } finally {
       setRefreshing(false);
     }
-  };
+  }, [adminScannerScope]);
 
   useEffect(() => {
     fetchDistributionEvents();
-  }, []);
+  }, [fetchDistributionEvents]);
 
   useEffect(() => {
     const loadQualifiedBeneficiaries = async () => {
@@ -70,7 +95,9 @@ export default function RfidScannerPage() {
           
           // Get transactions (qualified beneficiaries) for this event
           const txnRes = await distributionApi.getTransactions(selectedEvent);
-          const transactions = txnRes.data.data || [];
+          const transactions = (txnRes.data.data || []).filter(txn =>
+            matchesAdminScannerScope(txn.Beneficiary?.category, adminScannerScope)
+          );
           
           // Filter only pending transactions (not yet released)
           const qualified = transactions
@@ -85,7 +112,7 @@ export default function RfidScannerPage() {
       }
     };
     loadQualifiedBeneficiaries();
-  }, [selectedEvent, distributionEvents]);
+  }, [selectedEvent, distributionEvents, adminScannerScope]);
 
   useEffect(() => {
     if (rfidInputRef.current) {
@@ -102,7 +129,9 @@ export default function RfidScannerPage() {
     try {
       const selectedEventData = distributionEvents.find(e => e.id === Number(selectedEvent));
       const res = await distributionApi.getTransactions(selectedEvent);
-      const allTxns = res.data?.data || [];
+      const allTxns = (res.data?.data || []).filter(txn =>
+        matchesAdminScannerScope(txn.Beneficiary?.category, adminScannerScope)
+      );
 
       if (allTxns.length === 0 && scannedRecords.length === 0) {
         setError('No records found for this distribution event');
@@ -249,7 +278,9 @@ export default function RfidScannerPage() {
 
       // Fetch latest transactions for this event so QR and RFID matching never uses stale state
       const txnRes = await distributionApi.getTransactions(selectedEvent);
-      const transactions = txnRes.data.data || [];
+      const transactions = (txnRes.data.data || []).filter(txn =>
+        matchesAdminScannerScope(txn.Beneficiary?.category, adminScannerScope)
+      );
 
       const qrToken = cleanInput.replace(/^EBMS-QR:/i, '').trim();
       const matchesInput = (b) => {
@@ -576,7 +607,15 @@ export default function RfidScannerPage() {
           </div>
           <div>
             <h1 className="text-3xl font-bold text-slate-900">RFID Distribution Scanner</h1>
-            <p className="text-sm text-slate-600 mt-1">Tap RFID cards to verify and release benefits for distribution events.</p>
+            <p className="text-sm text-slate-600 mt-1">
+              {adminScannerScope === '4ps'
+                ? '4Ps beneficiaries lang ang maaaring i-scan dito.'
+                : adminScannerScope === 'senior'
+                  ? 'Senior Citizen beneficiaries lang ang maaaring i-scan dito.'
+                  : adminScannerScope === 'pwd'
+                    ? 'PWD beneficiaries lang ang maaaring i-scan dito.'
+                    : 'Tap RFID cards to verify and release benefits for distribution events.'}
+            </p>
           </div>
         </div>
         <button

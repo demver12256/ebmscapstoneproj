@@ -1,6 +1,6 @@
 import { useAuth } from '../../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
-import { Search, Bell, Moon, Sun, ChevronDown, CheckCheck, Users, MessageSquare, Megaphone, UserPlus, Package, Clock, X, Menu, ExternalLink, AlertCircle, UserCheck, Info, HandHeart, FileText, CreditCard, User, Lock, LogOut, KeyRound, Eye, EyeOff } from 'lucide-react';
+import { Search, Bell, Moon, Sun, ChevronDown, CheckCheck, Users, MessageSquare, Megaphone, UserPlus, Package, Clock, X, Menu, ExternalLink, AlertCircle, UserCheck, Info, HandHeart, FileText, CreditCard, User, Lock, LogOut, KeyRound, Eye, EyeOff, Smartphone } from 'lucide-react';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { notificationApi, beneficiaryApi, messageApi, assistanceRequestApi, authApi } from '../../services/api';
 import { useDarkMode } from '../../hooks/useDarkMode';
@@ -50,6 +50,11 @@ export default function Header({ mobileMenuOpen = false, onOpenMobileMenu }) {
   const canReviewAssistance = ['admin', 'staff', 'barangay', 'mswdo_admin', 'mswdo_staff'].includes(user?.role);
   const isAdmin = ['admin', 'mswdo_admin', 'senior_citizen_admin', 'pwd_admin'].includes(user?.role);
   const isStaff = user?.role === 'staff' || user?.role === 'barangay';
+  const adminScannerLabel = {
+    admin: '4Ps RFID Scanner',
+    senior_citizen_admin: 'Senior Citizen RFID Scanner',
+    pwd_admin: 'PWD RFID Scanner',
+  }[user?.role];
 
   const filterPendingApps = useCallback((apps) => {
     return apps.filter(a => {
@@ -820,6 +825,16 @@ export default function Header({ mobileMenuOpen = false, onOpenMobileMenu }) {
                   >
                     <User className="h-4 w-4 text-slate-400" />
                     Profile
+                  </button>
+                )}
+
+                {adminScannerLabel && (
+                  <button
+                    onClick={() => { setShowUserMenu(false); navigate('/dashboard/rfid-scanner'); }}
+                    className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 transition"
+                  >
+                    <Smartphone className="h-4 w-4 text-blue-600" />
+                    {adminScannerLabel}
                   </button>
                 )}
 
