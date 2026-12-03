@@ -71,6 +71,8 @@ export const dashboardApi = {
 
 export const reportsApi = {
   summary: () => apiClient.get('/reports/summary'),
+  seniorAgeGroups: () => apiClient.get('/reports/senior-age-groups'),
+  disabilityTypes: () => apiClient.get('/reports/disability-types'),
   beneficiariesByProgram: () => apiClient.get('/reports/beneficiaries-by-program'),
   recentDistributions: (params) => apiClient.get('/reports/recent-distributions', { params }),
   distributionStatus: () => apiClient.get('/reports/distribution-status'),

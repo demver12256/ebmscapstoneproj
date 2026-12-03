@@ -80,6 +80,119 @@ const getScopedReportAnnouncementIds = async (user, extraWhere = {}) => {
 const router = express.Router();
 router.use(authenticate);
 
+router.get('/senior-age-groups', authorize('senior_citizen_admin', 'senior_citizen_staff'), async (req, res, next) => {
+  try {
+    const where = {
+      status: 'Approved',
+      category: { [Op.like]: '%Senior%' },
+    };
+    if (getIsBarangayScoped(req.user) && req.user.barangay_id) {
+      where.barangay_id = req.user.barangay_id;
+    }
+
+    const beneficiaries = await Beneficiary.findAll({
+      where,
+      attributes: ['birthdate'],
+      raw: true,
+    });
+    const groups = [
+      { name: '60–69', min: 60, max: 69, count: 0 },
+      { name: '70–79', min: 70, max: 79, count: 0 },
+      { name: '80–89', min: 80, max: 89, count: 0 },
+      { name: '90+', min: 90, max: Infinity, count: 0 },
+      { name: 'Under 60 / Review', min: 0, max: 59, count: 0 },
+      { name: 'Birthdate not recorded', min: null, max: null, count: 0 },
+    ];
+    const now = new Date();
+    const todayYear = now.getFullYear();
+    const todayMonth = now.getMonth();
+    const todayDate = now.getDate();
+
+    for (const beneficiary of beneficiaries) {
+      if (!beneficiary.birthdate) {
+        groups[5].count += 1;
+        continue;
+      }
+      const birthdate = new Date(`${beneficiary.birthdate}T00:00:00`);
+      if (Number.isNaN(birthdate.getTime())) {
+        groups[5].count += 1;
+        continue;
+      }
+      let age = todayYear - birthdate.getFullYear();
+      if (todayMonth < birthdate.getMonth() || (todayMonth === birthdate.getMonth() && todayDate < birthdate.getDate())) age -= 1;
+      const group = groups.find((item) => item.min !== null && age >= item.min && age <= item.max);
+      (group || groups[4]).count += 1;
+    }
+
+    const total = beneficiaries.length;
+    res.json({
+      success: true,
+      data: groups.map(({ name, count }) => ({
+        name,
+        count,
+        percentage: total ? Number(((count / total) * 100).toFixed(1)) : 0,
+      })),
+      total,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get('/disability-types', authorize('pwd_admin', 'pwd_staff'), async (req, res, next) => {
+  try {
+    const where = {
+      status: 'Approved',
+      [Op.or]: [
+        { category: { [Op.like]: '%PWD%' } },
+        { category: { [Op.like]: '%Disabilit%' } },
+      ],
+    };
+    if (getIsBarangayScoped(req.user) && req.user.barangay_id) {
+      where.barangay_id = req.user.barangay_id;
+    }
+
+    const beneficiaries = await Beneficiary.findAll({
+      where,
+      attributes: ['type_of_disability'],
+      raw: true,
+    });
+    const knownTypes = [
+      'Deaf / Hard of Hearing',
+      'Intellectual Disability',
+      'Learning Disability',
+      'Mental Disability',
+      'Physical Disability',
+      'Psychosocial Disability',
+      'Speech and Language Impairment',
+      'Visual Disability',
+      'Cancer',
+      'Rare Disease',
+    ];
+    const normalizedNames = new Map(knownTypes.map((name) => [name.toLowerCase(), name]));
+    const counts = new Map(knownTypes.map((name) => [name, 0]));
+
+    for (const beneficiary of beneficiaries) {
+      const rawType = String(beneficiary.type_of_disability || '').trim();
+      const label = rawType ? (normalizedNames.get(rawType.toLowerCase()) || rawType) : 'Type not recorded';
+      counts.set(label, (counts.get(label) || 0) + 1);
+    }
+
+    const total = beneficiaries.length;
+    res.json({
+      success: true,
+      data: [...counts.entries()].map(([name, count]) => ({
+        name,
+        count,
+        percentage: total ? Number(((count / total) * 100).toFixed(1)) : 0,
+      })),
+      total,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 router.get('/summary', authorize('admin', 'staff', 'barangay', 'mswdo_admin', 'mswdo_staff', 'senior_citizen_admin', 'senior_citizen_staff', 'pwd_admin', 'pwd_staff'), async (req, res, next) => {
   try {
     const isBarangayScoped = getIsBarangayScoped(req.user);

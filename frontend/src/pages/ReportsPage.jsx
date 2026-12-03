@@ -393,6 +393,8 @@ export default function ReportsPage() {
   const [barangays, setBarangays] = useState([]);
   const [distributionStatus, setDistributionStatus] = useState([]);
   const [monthlyAid, setMonthlyAid] = useState([]);
+  const [seniorAgeGroups, setSeniorAgeGroups] = useState([]);
+  const [disabilityTypeCounts, setDisabilityTypeCounts] = useState([]);
 
   // Dynamic table data (switches based on reportType)
   const [tableData, setTableData] = useState([]);
@@ -433,6 +435,14 @@ export default function ReportsPage() {
         : allPrograms;
       setPrograms(mswdoPrograms);
       setBarangays(barangaysRes.data.data || []);
+
+      if (isSeniorAdmin) {
+        const ageRes = await reportsApi.seniorAgeGroups();
+        setSeniorAgeGroups(ageRes.data.data || []);
+      } else if (isPwdAdmin) {
+        const disabilityRes = await reportsApi.disabilityTypes();
+        setDisabilityTypeCounts(disabilityRes.data.data || []);
+      }
     } catch (err) {
       console.error('Failed to load filter data:', err);
     }
@@ -1334,6 +1344,8 @@ function writeAutoSizedExcel(rows, filename, sheetName = 'Report') {
 
   // ── Charts ──────────────────────────────────────────────────────
   const getProgramChartData = () => {
+    if (isSeniorAdmin) return seniorAgeGroups;
+    if (isPwdAdmin) return disabilityTypeCounts;
     const data = [
       { name: isSectorAdmin ? '4Ps Beneficiaries' : '4Ps Program', count: summary.fourPsCount || 0 },
       { name: 'Senior Citizens', count: summary.seniorCitizensCount || 0 },
@@ -1865,7 +1877,7 @@ function writeAutoSizedExcel(rows, filename, sheetName = 'Report') {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Program Distribution Donut */}
         <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
-          <h3 className="text-lg font-semibold text-slate-900 mb-6">{isSectorAdmin ? (isSeniorAdmin ? 'OSCA Demographics' : isPwdAdmin ? 'PDAO Demographics' : 'Sector Demographics') : 'Program Distribution'}</h3>
+          <h3 className="text-lg font-semibold text-slate-900 mb-6">{isSeniorAdmin ? 'Senior Citizen Age Distribution' : isPwdAdmin ? 'PWD Beneficiaries by Type of Disability' : isSectorAdmin ? 'Sector Demographics' : 'Program Distribution'}</h3>
           <div className="flex flex-col items-center">
             <div className="relative w-48 h-48 mb-4">
               <svg viewBox="0 0 200 200" className="transform -rotate-90">
@@ -1873,7 +1885,7 @@ function writeAutoSizedExcel(rows, filename, sheetName = 'Report') {
                   const data = getProgramChartData();
                   const total = data.reduce((sum, item) => sum + item.count, 0);
                   let currentAngle = 0;
-                  const colors = ['#00338D', '#E30613', '#FFD100'];
+                  const colors = ['#00338D', '#E30613', '#FFD100', '#7C3AED', '#0891B2', '#16A34A', '#EA580C', '#DB2777', '#4F46E5', '#65A30D', '#64748B'];
                   return data.map((item, idx) => {
                     const percentage = total > 0 ? (item.count / total) : 0;
                     const angle = percentage * 360;
@@ -1904,7 +1916,7 @@ function writeAutoSizedExcel(rows, filename, sheetName = 'Report') {
             </div>
             <div className="w-full space-y-2">
               {getProgramChartData().map((item, idx) => {
-                const colors = ['bg-[#00338D]', 'bg-[#E30613]', 'bg-[#FFD100]'];
+                const colors = ['bg-[#00338D]', 'bg-[#E30613]', 'bg-[#FFD100]', 'bg-[#7C3AED]', 'bg-[#0891B2]', 'bg-[#16A34A]', 'bg-[#EA580C]', 'bg-[#DB2777]', 'bg-[#4F46E5]', 'bg-[#65A30D]', 'bg-[#64748B]'];
                 return (
                   <div key={idx} className="flex items-center justify-between text-sm">
                     <div className="flex items-center gap-2 flex-1 min-w-0">
