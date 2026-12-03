@@ -123,7 +123,7 @@ export default function ModernDashboard() {
     : isPwdAdmin
       ? (summary?.pwdCount || summary?.approvedCount || 0)
       : isAnyMswdo
-        ? ((summary?.seniorCitizensCount || 0) + (summary?.pwdCount || 0) || summary?.approvedCount || 0)
+        ? ((Number(summary?.fourPsCount) || 0) + (Number(summary?.seniorCitizensCount) || 0) + (Number(summary?.pwdCount) || 0))
         : summary
           ? ((summary.fourPsCount || 0) + (summary.seniorCitizensCount || 0) + (summary.pwdCount || 0) || summary.totalBeneficiaries || 0)
           : 0;
@@ -428,6 +428,7 @@ export default function ModernDashboard() {
     { name: 'PWD Beneficiaries', value: summary?.pwdCount || summary?.approvedCount || 1, color: '#2563EB' },
     { name: 'Pending Applications', value: pendingApplicationsList.length, color: '#F59E0B' }
   ] : isAnyMswdo ? [
+    { name: '4Ps Beneficiaries', value: summary?.fourPsCount || 0, color: '#2563EB' },
     { name: 'Senior Citizens (OSCA)', value: summary?.seniorCitizensCount || 0, color: '#E11D48' },
     { name: 'Persons with Disabilities (PDAO)', value: summary?.pwdCount || 0, color: '#F59E0B' },
     ...(pendingApplicationsList.length > 0 ? [{ name: 'Pending Applications', value: pendingApplicationsList.length, color: '#3B82F6' }] : [])
@@ -736,7 +737,7 @@ export default function ModernDashboard() {
               {isSeniorAdmin ? 'OSCA Sector Demographics' : isPwdAdmin ? 'PDAO Sector Demographics' : isAnyMswdo ? 'MSWDO Sector Demographics' : 'Category Distribution'}
             </h3>
             <p className="text-xs text-slate-400 mt-0.5">
-              {isSeniorAdmin ? 'Senior citizen social pension status' : isPwdAdmin ? 'PWD registry status' : isAnyMswdo ? 'Senior Citizen (OSCA) & PWD (PDAO) roster breakdown' : 'Beneficiary roster breakdown'}
+              {isSeniorAdmin ? 'Senior citizen social pension status' : isPwdAdmin ? 'PWD registry status' : isAnyMswdo ? '4Ps, Senior Citizen (OSCA), and PWD (PDAO) roster breakdown' : 'Beneficiary roster breakdown'}
             </p>
           </div>
 

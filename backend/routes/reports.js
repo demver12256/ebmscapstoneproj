@@ -77,6 +77,20 @@ const getScopedReportAnnouncementIds = async (user, extraWhere = {}) => {
   return scoped.map((announcement) => announcement.id);
 };
 
+const getMswdoCreatedAnnouncementIds = async () => {
+  const announcements = await Announcement.findAll({
+    attributes: ['id'],
+    include: [{
+      model: User,
+      as: 'CreatedBy',
+      attributes: [],
+      where: { role: { [Op.in]: ['mswdo_admin', 'mswdo_staff'] } },
+      required: true,
+    }],
+  });
+  return announcements.map((announcement) => announcement.id);
+};
+
 const router = express.Router();
 router.use(authenticate);
 
@@ -502,8 +516,11 @@ router.get('/summary', authorize('admin', 'staff', 'barangay', 'mswdo_admin', 'm
 
     // ── Attendance stats ──
     const announcementScopeIds = await getScopedReportAnnouncementIds(req.user);
+    const attendanceAnnouncementIds = ['mswdo_admin', 'mswdo_staff'].includes(req.user.role)
+      ? await getMswdoCreatedAnnouncementIds()
+      : announcementScopeIds;
     const attendanceWhere = {
-      announcement_id: { [Op.in]: announcementScopeIds.length ? announcementScopeIds : [-1] },
+      announcement_id: { [Op.in]: attendanceAnnouncementIds.length ? attendanceAnnouncementIds : [-1] },
     };
     const attendanceBeneficiaryWhere = { ...beneficiaryWhere };
     if (['admin', 'staff', 'barangay'].includes(req.user.role)) {
@@ -525,7 +542,7 @@ router.get('/summary', authorize('admin', 'staff', 'barangay', 'mswdo_admin', 'm
     });
     const absentWhere = {
       attendance_status: 'Absent',
-      announcement_id: { [Op.in]: announcementScopeIds.length ? announcementScopeIds : [-1] },
+      announcement_id: { [Op.in]: attendanceAnnouncementIds.length ? attendanceAnnouncementIds : [-1] },
     };
     const absentAttendance = await AnnouncementRecipient.count({
       where: absentWhere,
