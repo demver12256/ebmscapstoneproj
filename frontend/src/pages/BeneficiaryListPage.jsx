@@ -57,6 +57,7 @@ export default function BeneficiaryListPage() {
   const [rfidInput, setRfidInput] = useState('');
   const [rfidSaving, setRfidSaving] = useState(false);
   const [rfidMsg, setRfidMsg] = useState(null);
+  const [rfidSavedNotice, setRfidSavedNotice] = useState('');
   const [showFullAccountNo, setShowFullAccountNo] = useState(false);
   const [modalTab, setModalTab] = useState('profile'); // 'profile' | 'attendance' | 'distributions' | 'programs'
   const [attendanceData, setAttendanceData] = useState(null);
@@ -431,21 +432,37 @@ export default function BeneficiaryListPage() {
 
   const handleSaveRfidDirect = async (e) => {
     if (e) e.preventDefault();
-    if (!viewingBeneficiary) return;
+    if (!viewingBeneficiary || rfidSaving) return;
     const perm = getRfidPermission(viewingBeneficiary);
     if (!perm.canRegister) {
       setRfidMsg({ type: 'error', text: perm.message });
       return;
     }
+    const updatedValue = rfidInput.trim() || null;
+    if (updatedValue) {
+      const duplicate = beneficiaries.find((beneficiary) => (
+        beneficiary.id !== viewingBeneficiary.id
+        && String(beneficiary.RFID_number || '').trim().toLowerCase() === updatedValue.toLowerCase()
+      ));
+      if (duplicate) {
+        setRfidMsg({
+          type: 'error',
+          text: `Ang RFID card number na "${updatedValue}" ay nakatalaga na kay ${duplicate.first_name} ${duplicate.last_name}. Gumamit ng ibang RFID card.`,
+        });
+        return;
+      }
+    }
     setRfidSaving(true);
     setRfidMsg(null);
     try {
-      const updatedValue = rfidInput.trim() || null;
       await beneficiaryApi.update(viewingBeneficiary.id, {
         RFID_number: updatedValue
       });
       setBeneficiaries(prev => prev.map(b => b.id === viewingBeneficiary.id ? { ...b, RFID_number: updatedValue } : b));
       setViewingBeneficiary(prev => ({ ...prev, RFID_number: updatedValue }));
+      setRfidSavedNotice(`RFID card registered successfully for ${viewingBeneficiary.first_name} ${viewingBeneficiary.last_name}.`);
+      window.setTimeout(() => setRfidSavedNotice(''), 5000);
+      setViewingBeneficiary(null);
       setRfidMsg({ type: 'success', text: '✓ RFID card registered successfully!' });
     } catch (err) {
       setRfidMsg({ type: 'error', text: err.response?.data?.message || err.message || 'Failed to save RFID card' });
@@ -1096,6 +1113,13 @@ export default function BeneficiaryListPage() {
         <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 flex items-start gap-3">
           <span className="text-lg">⚠️</span>
           <span>{error}</span>
+        </div>
+      )}
+
+      {rfidSavedNotice && (
+        <div role="status" className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-semibold text-emerald-800">
+          <span className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 shrink-0" />{rfidSavedNotice}</span>
+          <button type="button" onClick={() => setRfidSavedNotice('')} aria-label="Isara ang mensahe"><X className="h-4 w-4" /></button>
         </div>
       )}
 
