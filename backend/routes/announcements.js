@@ -43,9 +43,7 @@ function isDswdFieldStaff(user) {
 
 function canDswdStaffAccessAnnouncement(announcement, user) {
   if (!isDswdFieldStaff(user)) return true;
-  const userId = Number(user.id);
-  return Number(announcement?.created_by_user_id) === userId ||
-    Number(announcement?.assigned_staff_id) === userId;
+  return Number(announcement?.assigned_staff_id) === Number(user.id);
 }
 
 // Helper function to safely parse target_sitios input into an array of non-empty strings
@@ -1179,17 +1177,14 @@ router.get('/', async (req, res, next) => {
         [Op.or]: orConditions
       });
     } else if (req.user.role === 'admin' || req.user.role === 'staff' || req.user.role === 'barangay') {
-      // DSWD Admin sees DSWD announcements; field staff see only their own or assigned events.
+      // DSWD Admin sees DSWD announcements; field staff see only events assigned to them.
       where[Op.and] = where[Op.and] || [];
       where[Op.and].push({
         created_by_user_id: { [Op.notIn]: mswdoUserIds.length ? mswdoUserIds : [-1] },
       });
       if (isDswdFieldStaff(req.user)) {
         where[Op.and].push({
-          [Op.or]: [
-            { created_by_user_id: req.user.id },
-            { assigned_staff_id: req.user.id },
-          ],
+          assigned_staff_id: req.user.id,
         });
       }
     }
@@ -2370,6 +2365,12 @@ router.put('/:id', authorize('admin', 'staff', 'barangay'), async (req, res, nex
 
     const isBarangayStaff = req.user.role === 'staff' || req.user.role === 'barangay';
     if (isBarangayStaff) {
+      if (!canDswdStaffAccessAnnouncement(announcement, req.user)) {
+        return res.status(403).json({
+          success: false,
+          message: 'Access denied: Hindi naka-assign sa iyo ang announcement na ito.',
+        });
+      }
       const userBarangayId = req.user.barangay_id ? Number(req.user.barangay_id) : null;
       const existingBarangays = parseTargetBarangayIds(announcement.target_barangays);
       if (!userBarangayId || !existingBarangays.includes(userBarangayId)) {

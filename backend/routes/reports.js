@@ -65,13 +65,13 @@ const getScopedReportAnnouncementIds = async (user, extraWhere = {}) => {
       return creatorIsMswdo || isAuthor || isAssigned || (user.role === 'mswdo_admin' && Boolean(announcement.notify_mswdo));
     }
 
-    // DSWD admin sees all DSWD announcements. DSWD field staff only see events
-    // they created or were explicitly assigned to facilitate.
+    // DSWD admin sees all DSWD announcements. Field staff only see events
+    // explicitly assigned to their account by the administrator.
     if (user.role === 'admin') {
       return !creatorIsMswdo;
     }
     if (['staff', 'barangay'].includes(user.role)) {
-      return !creatorIsMswdo && (isAuthor || isAssigned);
+      return !creatorIsMswdo && isAssigned;
     }
 
     return false;
