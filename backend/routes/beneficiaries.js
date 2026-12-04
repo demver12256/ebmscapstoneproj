@@ -26,11 +26,37 @@ const PWD_DISABILITY_TYPES = [
 const PWD_PRIVATE_FIELDS = ['type_of_disability', 'specific_disability', 'disability_cause'];
 const isDswdStaffRole = (role) => ['staff', 'barangay'].includes(role);
 const is4PsBeneficiaryCategory = (category) => /4ps|pantawid/i.test(String(category || ''));
+const isSeniorBeneficiaryCategory = (category) => /senior/i.test(String(category || '')) && !is4PsBeneficiaryCategory(category);
+const isPwdBeneficiaryCategory = (category) => /pwd|disabilit/i.test(String(category || '')) && !is4PsBeneficiaryCategory(category);
+const isMswdoStaffBeneficiaryCategory = (category) =>
+  isSeniorBeneficiaryCategory(category) || isPwdBeneficiaryCategory(category);
 const rejectNon4PsBeneficiaryForDswdStaff = (req, res, beneficiary) => {
   if (isDswdStaffRole(req.user?.role) && !is4PsBeneficiaryCategory(beneficiary?.category)) {
     res.status(403).json({
       success: false,
       message: 'Access denied: DSWD staff can only access 4Ps beneficiaries.',
+    });
+    return true;
+  }
+  return false;
+};
+const rejectOutOfSectorBeneficiaryForStaff = (req, res, beneficiary) => {
+  const role = req.user?.role;
+  const category = beneficiary?.category;
+  let allowed = true;
+
+  if (role === 'mswdo_staff') allowed = isMswdoStaffBeneficiaryCategory(category);
+  else if (role === 'senior_citizen_staff') allowed = isSeniorBeneficiaryCategory(category);
+  else if (role === 'pwd_staff') allowed = isPwdBeneficiaryCategory(category);
+
+  if (!allowed) {
+    res.status(403).json({
+      success: false,
+      message: role === 'mswdo_staff'
+        ? 'MSWDO staff can only access Senior Citizen and PWD beneficiaries.'
+        : role === 'senior_citizen_staff'
+          ? 'Senior Citizen staff can only access Senior Citizen beneficiaries.'
+          : 'PWD staff can only access PWD beneficiaries.',
     });
     return true;
   }
@@ -50,7 +76,7 @@ const serializeBeneficiaryForRole = (beneficiary, role) => {
 
 // Helper to check if staff user is restricted by their assigned barangay
 const isBarangayRestricted = (reqUser, targetBarangayId) => {
-  if (['staff', 'barangay', 'senior_citizen_staff', 'pwd_staff'].includes(reqUser?.role) && reqUser?.barangay_id) {
+  if (['staff', 'barangay', 'mswdo_staff', 'senior_citizen_staff', 'pwd_staff'].includes(reqUser?.role) && reqUser?.barangay_id) {
     if (!targetBarangayId || Number(targetBarangayId) !== Number(reqUser.barangay_id)) {
       return true;
     }
@@ -133,7 +159,7 @@ router.get('/', authorize('admin', 'staff', 'barangay', 'mswdo_admin', 'mswdo_st
     const where = {};
     const { category, barangay_id } = req.query;
 
-    if (['staff', 'barangay', 'senior_citizen_staff', 'pwd_staff'].includes(req.user.role) && req.user.barangay_id) {
+    if (['staff', 'barangay', 'mswdo_staff', 'senior_citizen_staff', 'pwd_staff'].includes(req.user.role) && req.user.barangay_id) {
       where.barangay_id = req.user.barangay_id;
       console.log(`[Beneficiaries] Scoped to staff assigned barangay_id=${req.user.barangay_id}`);
     } else if (barangay_id) {
@@ -167,6 +193,21 @@ router.get('/', authorize('admin', 'staff', 'barangay', 'mswdo_admin', 'mswdo_st
       } else {
         where.category = { [Op.like]: `%${category}%` };
       }
+    }
+    if (req.user.role === 'mswdo_staff') {
+      where[Op.and] = [
+        ...(where[Op.and] || []),
+        { [Op.or]: MSWDO_CATEGORY_FILTER[Op.or] },
+      ];
+    }
+    // Enforce strict sector boundaries even if older/imported records have a mixed
+    // category label such as "4Ps / PWD".
+    if (['mswdo_staff', 'senior_citizen_staff', 'pwd_staff'].includes(req.user.role)) {
+      where[Op.and] = [
+        ...(where[Op.and] || []),
+        { category: { [Op.notLike]: '%4Ps%' } },
+        { category: { [Op.notLike]: '%Pantawid%' } },
+      ];
     }
     if (isDswdStaffRole(req.user.role)) {
       where[Op.and] = [
@@ -255,6 +296,15 @@ router.post('/', authorize('admin', 'staff', 'barangay', 'mswdo_admin', 'mswdo_s
         message: 'Access denied: DSWD staff can only register 4Ps beneficiaries.',
       });
     }
+    if (isSeniorRole(req.user.role) && !isSeniorBeneficiaryCategory(normalizedCategory)) {
+      return res.status(403).json({ success: false, message: 'Senior Citizen staff can only register Senior Citizen beneficiaries.' });
+    }
+    if (isPwdRole(req.user.role) && !isPwdBeneficiaryCategory(normalizedCategory)) {
+      return res.status(403).json({ success: false, message: 'PWD staff can only register PWD beneficiaries.' });
+    }
+    if (req.user.role === 'mswdo_staff' && !isMswdoStaffBeneficiaryCategory(normalizedCategory)) {
+      return res.status(403).json({ success: false, message: 'MSWDO staff can only register Senior Citizen or PWD beneficiaries.' });
+    }
     const isPwdBeneficiary = /pwd|disabilit/i.test(normalizedCategory);
     const normalizedDisabilityType = type_of_disability ? String(type_of_disability).trim() : '';
     if (isPwdBeneficiary && normalizedDisabilityType && !PWD_DISABILITY_TYPES.includes(normalizedDisabilityType)) {
@@ -295,7 +345,7 @@ router.post('/', authorize('admin', 'staff', 'barangay', 'mswdo_admin', 'mswdo_s
       }
     }
 
-    let resolvedBarangayId = (['staff', 'barangay', 'senior_citizen_staff', 'pwd_staff'].includes(req.user.role) && req.user.barangay_id)
+    let resolvedBarangayId = (['staff', 'barangay', 'mswdo_staff', 'senior_citizen_staff', 'pwd_staff'].includes(req.user.role) && req.user.barangay_id)
       ? req.user.barangay_id
       : (barangay_id || req.user.barangay_id);
     if (!resolvedBarangayId) {
@@ -1341,6 +1391,7 @@ router.get('/:id', authorize('admin', 'staff', 'barangay', 'beneficiary', 'mswdo
     }
 
     if (rejectNon4PsBeneficiaryForDswdStaff(req, res, beneficiary)) return;
+    if (rejectOutOfSectorBeneficiaryForStaff(req, res, beneficiary)) return;
 
     if (isBarangayRestricted(req.user, beneficiary.barangay_id)) {
       return res.status(403).json({ success: false, message: 'Forbidden: You only have access to beneficiaries within your assigned barangay.' });
@@ -1392,6 +1443,7 @@ router.get('/:id/attendance', authorize('admin', 'staff', 'barangay', 'mswdo_adm
     }
 
     if (rejectNon4PsBeneficiaryForDswdStaff(req, res, beneficiary)) return;
+    if (rejectOutOfSectorBeneficiaryForStaff(req, res, beneficiary)) return;
 
     if (isBarangayRestricted(req.user, beneficiary.barangay_id)) {
       return res.status(403).json({ success: false, message: 'Forbidden: You only have access to beneficiaries within your assigned barangay.' });
@@ -1427,6 +1479,9 @@ router.get('/:id/attendance', authorize('admin', 'staff', 'barangay', 'mswdo_adm
     } else if (isPwd) {
       // PWD Admin / Staff sees ONLY announcements created by PWD Admin / Staff
       announcementWhere.created_by_user_id = { [Op.in]: pwdUserIds.length ? pwdUserIds : [-1] };
+    } else if (req.user.role === 'mswdo_staff') {
+      // MSWDO staff only see municipal office announcements, never DSWD 4Ps attendance.
+      announcementWhere.created_by_user_id = { [Op.in]: mswdoUserIds.length ? mswdoUserIds : [-1] };
     } else if (['staff', 'barangay'].includes(req.user.role)) {
       announcementWhere.created_by_user_id = { [Op.notIn]: mswdoUserIds.length ? mswdoUserIds : [-1] };
     }
@@ -1565,6 +1620,10 @@ router.get('/:id/attendance', authorize('admin', 'staff', 'barangay', 'mswdo_adm
           continue;
         }
       }
+      // MSWDO staff only see attendance from MSWDO announcements.
+      else if (req.user.role === 'mswdo_staff' && !mswdoUserIds.includes(r.Announcement.created_by_user_id)) {
+        continue;
+      }
       // DSWD Staff can ONLY see attendance for announcements created by DSWD (MSWDO Admin & DSWD Admin see all)
       else if (['staff', 'barangay'].includes(req.user.role) && mswdoUserIds.includes(r.Announcement.created_by_user_id)) {
         continue;
@@ -1671,6 +1730,7 @@ router.get('/:id/distributions', authorize('admin', 'staff', 'barangay', 'mswdo_
     }
 
     if (rejectNon4PsBeneficiaryForDswdStaff(req, res, beneficiary)) return;
+    if (rejectOutOfSectorBeneficiaryForStaff(req, res, beneficiary)) return;
 
     // Scoping check for beneficiary role
     if (req.user.role === 'beneficiary') {
@@ -1713,6 +1773,8 @@ router.get('/:id/distributions', authorize('admin', 'staff', 'barangay', 'mswdo_
     } else if (isPwd) {
       eventWhere.agency = 'MSWDO';
       eventWhere.created_by = { [Op.in]: pwdUserIds.length ? pwdUserIds : [-1] };
+    } else if (req.user.role === 'mswdo_staff') {
+      eventWhere.agency = 'MSWDO';
     } else if (['staff', 'barangay'].includes(req.user.role)) {
       eventWhere.agency = 'DSWD';
     }
@@ -1812,6 +1874,7 @@ router.get('/:id/enrollments', authorize('admin', 'staff', 'barangay', 'mswdo_ad
     }
 
     if (rejectNon4PsBeneficiaryForDswdStaff(req, res, beneficiary)) return;
+    if (rejectOutOfSectorBeneficiaryForStaff(req, res, beneficiary)) return;
 
     // Scoping check for beneficiary role
     if (req.user.role === 'beneficiary') {
@@ -1836,7 +1899,7 @@ router.get('/:id/enrollments', authorize('admin', 'staff', 'barangay', 'mswdo_ad
     // Agency-level scoping:
     // MSWDO Admin & DSWD Admin see all enrolled programs of the beneficiary
     const programWhere = {};
-    if (isSeniorRole(req.user.role) || isPwdRole(req.user.role)) {
+    if (isSeniorRole(req.user.role) || isPwdRole(req.user.role) || req.user.role === 'mswdo_staff') {
       programWhere.agency = 'MSWDO';
     } else if (['staff', 'barangay'].includes(req.user.role)) {
       programWhere.agency = 'DSWD';
@@ -2145,6 +2208,7 @@ router.get('/:id/qr-pass', authorize('admin', 'staff', 'barangay', 'beneficiary'
     }
 
     if (req.user.role !== 'beneficiary' && rejectNon4PsBeneficiaryForDswdStaff(req, res, beneficiary)) return;
+    if (req.user.role !== 'beneficiary' && rejectOutOfSectorBeneficiaryForStaff(req, res, beneficiary)) return;
 
     // Role safety: Beneficiaries can only access their own pass
     if (req.user.role === 'beneficiary' && beneficiary.user_id !== req.user.id) {
@@ -2270,6 +2334,7 @@ router.put('/:id', authorize('admin', 'staff', 'barangay', 'mswdo_admin', 'mswdo
     }
 
     if (rejectNon4PsBeneficiaryForDswdStaff(req, res, beneficiary)) return;
+    if (rejectOutOfSectorBeneficiaryForStaff(req, res, beneficiary)) return;
 
     if (isBarangayRestricted(req.user, beneficiary.barangay_id)) {
       return res.status(403).json({ success: false, message: 'Forbidden: You can only edit beneficiaries from your assigned barangay.' });
@@ -2293,6 +2358,18 @@ router.put('/:id', authorize('admin', 'staff', 'barangay', 'mswdo_admin', 'mswdo
         success: false,
         message: 'Access denied: DSWD staff can only manage 4Ps beneficiaries.',
       });
+    }
+    if (otherUpdates.category !== undefined) {
+      const updatedCategory = String(otherUpdates.category || '');
+      if (req.user.role === 'mswdo_staff' && !isMswdoStaffBeneficiaryCategory(updatedCategory)) {
+        return res.status(403).json({ success: false, message: 'MSWDO staff can only manage Senior Citizen and PWD beneficiaries.' });
+      }
+      if (req.user.role === 'senior_citizen_staff' && !isSeniorBeneficiaryCategory(updatedCategory)) {
+        return res.status(403).json({ success: false, message: 'Senior Citizen staff can only manage Senior Citizen beneficiaries.' });
+      }
+      if (req.user.role === 'pwd_staff' && !isPwdBeneficiaryCategory(updatedCategory)) {
+        return res.status(403).json({ success: false, message: 'PWD staff can only manage PWD beneficiaries.' });
+      }
     }
     const disabilityFields = ['type_of_disability', 'specific_disability', 'disability_cause'];
     if (disabilityFields.some((field) => Object.prototype.hasOwnProperty.call(otherUpdates, field))) {
@@ -2520,6 +2597,8 @@ router.post('/:id/verify-payout-account', authorize('admin', 'staff', 'barangay'
     if (!beneficiary) {
       return res.status(404).json({ success: false, message: 'Beneficiary not found' });
     }
+    if (rejectNon4PsBeneficiaryForDswdStaff(req, res, beneficiary)) return;
+    if (rejectOutOfSectorBeneficiaryForStaff(req, res, beneficiary)) return;
 
     if (isBarangayRestricted(req.user, beneficiary.barangay_id)) {
       return res.status(403).json({ success: false, message: 'Forbidden: You can only verify payout accounts for beneficiaries in your assigned barangay.' });

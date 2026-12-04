@@ -113,6 +113,7 @@ export default function BeneficiaryListPage() {
   const isSeniorAdmin = user?.role === 'senior_citizen_admin' || user?.role === 'senior_citizen_staff';
   const isPwdAdmin = user?.role === 'pwd_admin' || user?.role === 'pwd_staff';
   const isMswdoAdmin = user?.role === 'mswdo_admin' || user?.role === 'mswdo_staff';
+  const isMswdoStaff = user?.role === 'mswdo_staff';
   const isDswdStaff = user?.role === 'staff' || user?.role === 'barangay';
   const isDswdAdmin = user?.role === 'admin' || isDswdStaff;
   const isSectorAdmin = isMswdoAdmin || isSeniorAdmin || isPwdAdmin;
@@ -129,7 +130,9 @@ export default function BeneficiaryListPage() {
       ? ['Senior Citizens (Social Pension)']
       : isPwdAdmin
         ? ['Persons with Disabilities (PWD)']
-        : CATEGORIES;
+        : isMswdoStaff
+          ? ['Senior Citizens (Social Pension)', 'Persons with Disabilities (PWD)']
+          : CATEGORIES;
 
   const is4PsCategory = (cat) => {
     if (!cat) return false;
