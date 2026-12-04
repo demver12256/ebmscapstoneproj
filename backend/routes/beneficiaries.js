@@ -2,7 +2,7 @@ const express = require('express');
 const fs = require('fs');
 const path = require('path');
 const multer = require('multer');
-const { Op, Sequelize } = require('sequelize');
+const { Op } = require('sequelize');
 const { authenticate } = require('../middleware/auth.middleware');
 const { authorize } = require('../middleware/role.middleware');
 const { Beneficiary, Barangay, User, BeneficiaryDocument, AuditLog, SMSNotification, Notification, Message, AnnouncementRecipient, Announcement, Attendance, DistributionTransaction, DistributionEvent, BenefitProgram, Enrollment } = require('../db');
@@ -2368,17 +2368,14 @@ router.put('/:id', authorize('admin', 'staff', 'barangay', 'mswdo_admin', 'mswdo
         const cleanRfid = String(otherUpdates.RFID_number).trim();
         const existingWithRfid = await Beneficiary.findOne({
           where: {
+            RFID_number: cleanRfid,
             id: { [Op.ne]: beneficiary.id },
-            [Op.and]: Sequelize.where(
-              Sequelize.fn('LOWER', Sequelize.fn('TRIM', Sequelize.col('RFID_number'))),
-              cleanRfid.toLowerCase()
-            ),
           },
         });
         if (existingWithRfid) {
           return res.status(409).json({
             success: false,
-            message: `Ang RFID card number na "${cleanRfid}" ay nakatalaga na kay ${existingWithRfid.first_name} ${existingWithRfid.last_name} (${existingWithRfid.beneficiary_id_code || 'ID #' + existingWithRfid.id}). Mangyaring gumamit ng ibang RFID card.`,
+            message: 'Already registered. Gumamit ng ibang RFID card.',
           });
         }
         otherUpdates.RFID_number = cleanRfid;

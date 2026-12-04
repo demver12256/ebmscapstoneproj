@@ -447,7 +447,7 @@ export default function BeneficiaryListPage() {
       if (duplicate) {
         setRfidMsg({
           type: 'error',
-          text: `Ang RFID card number na "${updatedValue}" ay nakatalaga na kay ${duplicate.first_name} ${duplicate.last_name}. Gumamit ng ibang RFID card.`,
+          text: 'Already registered. Gumamit ng ibang RFID card.',
         });
         return;
       }
