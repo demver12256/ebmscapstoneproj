@@ -134,7 +134,13 @@ router.get('/', authorize('admin', 'staff', 'barangay', 'beneficiary'), async (r
     const where = {};
 
     if (['admin', 'staff', 'barangay', 'mswdo_admin', 'mswdo_staff'].includes(req.user.role)) {
-      if (req.query.barangay_id) {
+      if (['staff', 'barangay'].includes(req.user.role)) {
+        // Never trust a client-supplied barangay filter for field staff.
+        if (!req.user.barangay_id) {
+          return res.json({ success: true, data: [] });
+        }
+        where.barangay_id = Number(req.user.barangay_id);
+      } else if (req.query.barangay_id) {
         where.barangay_id = req.query.barangay_id;
       }
       if (req.query.status) {
@@ -179,9 +185,10 @@ router.get('/eligible-preview', authorize('admin', 'staff', 'barangay'), async (
 
     // Role-based barangay scoping for staff / barangay
     if (['staff', 'barangay'].includes(req.user.role)) {
-      if (req.user.barangay_id) {
-        targetBarangayIds = [Number(req.user.barangay_id)];
+      if (!req.user.barangay_id) {
+        return res.status(403).json({ success: false, message: 'Your account has no assigned barangay.' });
       }
+      targetBarangayIds = [Number(req.user.barangay_id)];
     } else if (barangay_ids) {
       if (Array.isArray(barangay_ids)) {
         targetBarangayIds = barangay_ids.map(Number).filter(Boolean);
@@ -196,6 +203,16 @@ router.get('/eligible-preview', authorize('admin', 'staff', 'barangay'), async (
     const whereClause = {
       status: 'Approved',
     };
+
+    if (program_id) {
+      const program = await BenefitProgram.findByPk(program_id, { attributes: ['id', 'barangay_id'] });
+      if (!program) {
+        return res.status(404).json({ success: false, message: 'Program not found' });
+      }
+      if (['staff', 'barangay'].includes(req.user.role) && Number(program.barangay_id) !== Number(req.user.barangay_id)) {
+        return res.status(403).json({ success: false, message: 'Access denied: This program belongs to another barangay.' });
+      }
+    }
 
     if (targetBarangayIds.length > 0) {
       whereClause.barangay_id = { [Op.in]: targetBarangayIds };
@@ -304,7 +321,7 @@ router.get('/:id', authorize('admin', 'staff', 'barangay', 'beneficiary'), async
 
     // Enforce barangay access for non-admin users
     if (!['admin','mswdo_admin'].includes(req.user.role)) {
-      if (program.barangay_id !== req.user.barangay_id) {
+      if (Number(program.barangay_id) !== Number(req.user.barangay_id)) {
         return res.status(403).json({ success: false, message: 'Access Denied (403 Forbidden): This program is assigned to another barangay.' });
       }
     }
@@ -336,7 +353,7 @@ router.get('/:id/beneficiaries', authorize('admin', 'staff', 'barangay'), async 
     
     // Enforce barangay access for non-admin users ONLY
     if (req.user.role === 'staff' || req.user.role === 'barangay') {
-      if (program.barangay_id !== req.user.barangay_id) {
+      if (Number(program.barangay_id) !== Number(req.user.barangay_id)) {
         return res.status(403).json({ success: false, message: 'Access Denied: This program is assigned to another barangay.' });
       }
     }
@@ -395,8 +412,8 @@ router.post('/:id/auto-enroll', authorize('admin', 'staff'), async (req, res, ne
     }
 
     // Enforce barangay access for staff ONLY (admins can access all)
-    if (req.user.role === 'staff') {
-      if (program.barangay_id !== req.user.barangay_id) {
+    if (['staff', 'barangay'].includes(req.user.role)) {
+      if (Number(program.barangay_id) !== Number(req.user.barangay_id)) {
         return res.status(403).json({ 
           success: false, 
           message: 'Access Denied: This program is assigned to another barangay.' 
@@ -554,8 +571,8 @@ router.post('/:id/enroll', authorize('admin', 'staff'), async (req, res, next) =
     }
 
     // Enforce barangay access for staff ONLY (admins can access all)
-    if (req.user.role === 'staff') {
-      if (program.barangay_id !== req.user.barangay_id) {
+    if (['staff', 'barangay'].includes(req.user.role)) {
+      if (Number(program.barangay_id) !== Number(req.user.barangay_id)) {
         return res.status(403).json({ 
           success: false, 
           message: 'Access Denied: This program is assigned to another barangay.' 
@@ -806,6 +823,15 @@ router.put('/:id', authorize('admin', 'staff', 'barangay'), async (req, res, nex
     const program = await BenefitProgram.findByPk(req.params.id);
     if (!program) {
       return res.status(404).json({ success: false, message: 'Program not found' });
+    }
+    if (['staff', 'barangay'].includes(req.user.role)) {
+      if (Number(program.barangay_id) !== Number(req.user.barangay_id)) {
+        return res.status(403).json({ success: false, message: 'Access denied: This program belongs to another barangay.' });
+      }
+      const requestedBarangayId = mapProgramPayload(req.body).barangay_id;
+      if (requestedBarangayId && Number(requestedBarangayId) !== Number(req.user.barangay_id)) {
+        return res.status(403).json({ success: false, message: 'Access denied: You cannot move a program to another barangay.' });
+      }
     }
     if (req.user.role === 'mswdo_admin' && program.agency !== 'MSWDO') {
       return res.status(403).json({ success: false, message: 'Access Denied: MSWDO Admin cannot modify DSWD programs.' });

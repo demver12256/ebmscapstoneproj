@@ -74,8 +74,7 @@ router.use(authenticate);
 const restrictToAssignedBarangay = async (req, res, next) => {
   console.log('[RESTRICT_BARANGAY] Checking access for user:', req.user.role, req.user.id);
 
-  if (['admin', 'staff', 'barangay', 'mswdo_admin', 'senior_citizen_admin', 'pwd_admin', 'senior_citizen_staff', 'pwd_staff', 'mswdo_staff'].includes(req.user.role)) {
-    console.log('[RESTRICT_BARANGAY] Staff/Admin - access granted');
+  if (['admin', 'mswdo_admin', 'senior_citizen_admin', 'pwd_admin', 'senior_citizen_staff', 'pwd_staff'].includes(req.user.role)) {
     return next();
   }
 
@@ -92,8 +91,7 @@ const restrictToAssignedBarangay = async (req, res, next) => {
 
   if (req.user.role === 'staff' || req.user.role === 'barangay') {
     const eventId = req.params.id;
-    if (!eventId) {
-      console.log('[RESTRICT_BARANGAY] No event ID - skipping check');
+    if (!eventId || eventId === 'new') {
       return next();
     }
 
@@ -107,8 +105,8 @@ const restrictToAssignedBarangay = async (req, res, next) => {
     console.log('[RESTRICT_BARANGAY] Event barangay:', event.barangay_id, 'Assigned staff:', event.assigned_staff_id);
     console.log('[RESTRICT_BARANGAY] User barangay:', req.user.barangay_id, 'User ID:', req.user.id);
 
-    // Staff can only access events in their barangay OR assigned to them
-    if (req.user.barangay_id !== event.barangay_id && req.user.id !== event.assigned_staff_id) {
+    // DSWD field staff can only access events in their registered barangay.
+    if (!req.user.barangay_id || Number(req.user.barangay_id) !== Number(event.barangay_id)) {
       console.error('[RESTRICT_BARANGAY] Access denied - barangay mismatch and not assigned');
       return res.status(403).json({
         success: false,
@@ -139,7 +137,10 @@ router.get('/sitios', authorize('admin', 'staff', 'barangay'), async (req, res, 
   try {
     const { barangay_id } = req.query;
     const where = { status: 'Approved' };
-    if (barangay_id && barangay_id !== 'all' && barangay_id !== '') {
+    if (['staff', 'barangay'].includes(req.user.role)) {
+      if (!req.user.barangay_id) return res.json({ success: true, data: [] });
+      where.barangay_id = Number(req.user.barangay_id);
+    } else if (barangay_id && barangay_id !== 'all' && barangay_id !== '') {
       where.barangay_id = parseInt(barangay_id);
     }
     const bens = await Beneficiary.findAll({
@@ -190,8 +191,14 @@ router.get('/events', authorize('admin', 'staff', 'barangay', 'beneficiary'), as
       where.status = req.query.status;
     }
 
-    // Apply barangay filter if provided (admin and sector staff)
-    if (req.query.barangay_id && req.query.barangay_id !== 'all' && ['admin', 'staff', 'barangay', 'mswdo_admin', 'senior_citizen_admin', 'pwd_admin', 'senior_citizen_staff', 'pwd_staff', 'mswdo_staff'].includes(req.user.role)) {
+    // Field staff are always scoped to their registered barangay. Ignore client filters
+    // that could otherwise expose another barangay's event list.
+    if (['staff', 'barangay'].includes(req.user.role)) {
+      if (!req.user.barangay_id) {
+        return res.json({ success: true, data: [] });
+      }
+      where.barangay_id = Number(req.user.barangay_id);
+    } else if (req.query.barangay_id && req.query.barangay_id !== 'all' && ['admin', 'mswdo_admin', 'senior_citizen_admin', 'pwd_admin', 'senior_citizen_staff', 'pwd_staff', 'mswdo_staff'].includes(req.user.role)) {
       where.barangay_id = parseInt(req.query.barangay_id);
     }
 
@@ -340,7 +347,7 @@ router.get('/events/:id', authorize('admin', 'staff', 'barangay', 'beneficiary')
 });
 
 // ── GET /events/:id/eligible-beneficiaries ── Load beneficiaries for a barangay with eligibility info
-router.get('/events/:id/eligible-beneficiaries', authorize('admin', 'staff', 'barangay'), async (req, res, next) => {
+router.get('/events/:id/eligible-beneficiaries', authorize('admin', 'staff', 'barangay'), restrictToAssignedBarangay, async (req, res, next) => {
   try {
     let programId = req.query.program_id;
     let barangayId = req.query.barangay_id;
@@ -356,6 +363,9 @@ router.get('/events/:id/eligible-beneficiaries', authorize('admin', 'staff', 'ba
       const ev = await DistributionEvent.findByPk(req.params.id);
       if (!ev) {
         return res.status(404).json({ success: false, message: 'Distribution event not found' });
+      }
+      if (['staff', 'barangay'].includes(req.user.role) && Number(ev.barangay_id) !== Number(req.user.barangay_id)) {
+        return res.status(403).json({ success: false, message: 'Access denied: This distribution belongs to another barangay.' });
       }
       if (isMswdoRole(req.user.role) && ev.agency !== 'MSWDO') {
         return res.status(403).json({ success: false, message: 'Access Denied: MSWDO Admin cannot access DSWD distribution events.' });
@@ -375,6 +385,9 @@ router.get('/events/:id/eligible-beneficiaries', authorize('admin', 'staff', 'ba
       if (!program) {
         return res.status(404).json({ success: false, message: 'Program not found' });
       }
+      if (['staff', 'barangay'].includes(req.user.role) && Number(program.barangay_id) !== Number(req.user.barangay_id)) {
+        return res.status(403).json({ success: false, message: 'Access denied: This program belongs to another barangay.' });
+      }
       if (isMswdoRole(req.user.role) && program.agency !== 'MSWDO') {
         return res.status(403).json({ success: false, message: 'Access Denied: MSWDO Admin cannot access eligible beneficiaries for DSWD programs.' });
       }
@@ -389,6 +402,13 @@ router.get('/events/:id/eligible-beneficiaries', authorize('admin', 'staff', 'ba
     const beneficiaryWhere = {
       status: 'Approved',
     };
+
+    if (['staff', 'barangay'].includes(req.user.role)) {
+      if (!req.user.barangay_id) {
+        return res.status(403).json({ success: false, message: 'Your account has no assigned barangay.' });
+      }
+      barangayId = Number(req.user.barangay_id);
+    }
 
     if (barangayId && barangayId !== 'all' && barangayId !== '') {
       beneficiaryWhere.barangay_id = parseInt(barangayId);
@@ -1160,7 +1180,7 @@ router.post('/events/:id/publish', authorize('admin'), async (req, res, next) =>
 });
 
 // ── GET /events/:id/retro-preview ── Preview retroactive payment calculation
-router.get('/events/:id/retro-preview', authorize('admin', 'staff', 'barangay'), async (req, res, next) => {
+router.get('/events/:id/retro-preview', authorize('admin', 'staff', 'barangay'), restrictToAssignedBarangay, async (req, res, next) => {
   try {
     const event = await DistributionEvent.findByPk(req.params.id, {
       include: [
@@ -1634,7 +1654,7 @@ router.post('/events/:id/end-session', authorize('admin', 'staff', 'barangay'), 
 // ══════════════════════════════════════════════════
 
 // ── GET /events/:id/transactions ── List transactions for an event
-router.get('/events/:id/transactions', authorize('admin', 'staff', 'barangay', 'beneficiary'), async (req, res, next) => {
+router.get('/events/:id/transactions', authorize('admin', 'staff', 'barangay', 'beneficiary'), restrictToAssignedBarangay, async (req, res, next) => {
   try {
     const event = await DistributionEvent.findByPk(req.params.id);
     if (!event) {
@@ -2122,7 +2142,7 @@ router.post('/events/:id/transactions/:txnId/release', authorize('admin', 'staff
 });
 
 // ── GET /events/:id/receipt/:txnId ── Get receipt data
-router.get('/events/:id/receipt/:txnId', authorize('admin', 'staff', 'barangay', 'beneficiary'), async (req, res, next) => {
+router.get('/events/:id/receipt/:txnId', authorize('admin', 'staff', 'barangay', 'beneficiary'), restrictToAssignedBarangay, async (req, res, next) => {
   try {
     const txn = await DistributionTransaction.findOne({
       where: { id: req.params.txnId, distribution_event_id: req.params.id },
@@ -2292,8 +2312,10 @@ router.get('/dashboard/stats', authorize('admin', 'staff', 'barangay'), async (r
 
     const where = {};
 
-    // DSWD Staff & Admin can view stats across all barangays
-    if (req.query.barangay_id && req.query.barangay_id !== 'all') {
+    // DSWD field staff see statistics for their registered barangay only.
+    if (['staff', 'barangay'].includes(req.user.role)) {
+      where.barangay_id = req.user.barangay_id ? Number(req.user.barangay_id) : -1;
+    } else if (req.query.barangay_id && req.query.barangay_id !== 'all') {
       where.barangay_id = parseInt(req.query.barangay_id, 10);
     }
 
@@ -2469,7 +2491,7 @@ router.post('/verify-beneficiary', authorize('admin', 'staff', 'barangay'), asyn
 
     // STRICT: Staff can only verify beneficiaries in their assigned barangay
     if ((req.user.role === 'staff' || req.user.role === 'barangay') && !['admin', 'mswdo_admin', 'senior_citizen_admin', 'pwd_admin'].includes(req.user.role)) {
-      if (req.user.barangay_id !== event.barangay_id) {
+      if (Number(req.user.barangay_id) !== Number(event.barangay_id)) {
         return res.status(403).json({
           success: false,
           message: 'Access Denied: You can only verify beneficiaries in your assigned barangay',
@@ -2691,7 +2713,7 @@ const generatePayoutReference = (provider, eventId, index) => {
 };
 
 // ── GET /events/:id/payout-summary ── Get breakdown of digital vs cash_otc transactions
-router.get('/events/:id/payout-summary', authorize('admin', 'staff', 'barangay', 'mswdo_admin'), async (req, res, next) => {
+router.get('/events/:id/payout-summary', authorize('admin', 'staff', 'barangay', 'mswdo_admin'), restrictToAssignedBarangay, async (req, res, next) => {
   try {
     const event = await DistributionEvent.findByPk(req.params.id);
     if (!event) {

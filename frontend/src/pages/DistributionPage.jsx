@@ -14,6 +14,7 @@ import Pagination from '../components/ui/Pagination';
 
 export default function DistributionPage() {
   const { user } = useAuth();
+  const isDswdFieldStaff = ['staff', 'barangay'].includes(user?.role);
   const isMswdoAdmin = user?.role === 'mswdo_admin';
   const isMswdoStaff = user?.role === 'mswdo_staff';
   const isSeniorAdmin = user?.role === 'senior_citizen_admin';
@@ -102,7 +103,9 @@ export default function DistributionPage() {
       const rawEvents = res.data.data || [];
       let scopedEvents = rawEvents;
 
-      if (isAnySenior) {
+      if (isDswdFieldStaff) {
+        scopedEvents = rawEvents.filter(e => Number(e.barangay_id) === Number(user?.barangay_id));
+      } else if (isAnySenior) {
         scopedEvents = rawEvents.filter(e => {
           const cat = (e.target_category || e.Program?.eligibility_category || e.Program?.name || e.title || '').toLowerCase();
           const isSeniorCreator = ['senior_citizen_admin', 'senior_citizen_staff'].includes(e.CreatedBy?.role);
@@ -128,12 +131,12 @@ export default function DistributionPage() {
     } finally {
       setLoading(false);
     }
-  }, [statusFilter, barangayFilter, isAnySenior, isAnyPwd, isAnyMswdo, user?.role]);
+  }, [statusFilter, barangayFilter, isAnySenior, isAnyPwd, isAnyMswdo, isDswdFieldStaff, user?.role, user?.barangay_id]);
 
   const loadDashboardStats = useCallback(async () => {
     try {
       const params = {};
-      if (barangayFilter !== 'all') params.barangay_id = barangayFilter;
+      if (!isDswdFieldStaff && barangayFilter !== 'all') params.barangay_id = barangayFilter;
       const res = await distributionApi.getDashboardStats(params);
       setStats(res.data.data);
       setLastUpdated(new Date());
@@ -142,7 +145,7 @@ export default function DistributionPage() {
       console.error('Error response:', err.response?.data);
       // Don't show error to user for stats - it's not critical
     }
-  }, [barangayFilter]);
+  }, [barangayFilter, isDswdFieldStaff, user?.barangay_id]);
 
   const loadReferenceData = useCallback(async () => {
     try {
@@ -154,7 +157,9 @@ export default function DistributionPage() {
       const rawProgs = programsRes.data.data || [];
       let scopedProgs = rawProgs;
 
-      if (isAnySenior) {
+      if (isDswdFieldStaff) {
+        scopedProgs = rawProgs.filter(p => Number(p.barangay_id) === Number(user?.barangay_id));
+      } else if (isAnySenior) {
         scopedProgs = rawProgs.filter(p => {
           const cat = (p.eligibility_category || p.category || p.name || '').toLowerCase();
           return cat.includes('senior');
@@ -180,7 +185,7 @@ export default function DistributionPage() {
     } catch (err) {
       console.error('Failed to load reference data:', err);
     }
-  }, [isAnySenior, isAnyPwd, isAnyMswdo, user?.role]);
+  }, [isAnySenior, isAnyPwd, isAnyMswdo, isDswdFieldStaff, user?.role, user?.barangay_id]);
 
   // Load reference data on mount
   useEffect(() => {

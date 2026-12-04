@@ -193,6 +193,7 @@ export default function ProgramListPage() {
   const { user, token } = useAuth();
   const isAdmin = ['admin','mswdo_admin'].includes(user?.role);
   const isMswdoAdmin = user?.role === 'mswdo_admin';
+  const isBarangayScopedStaff = ['staff', 'barangay'].includes(user?.role);
   const displayCategories = CATEGORIES;
   const [programs, setPrograms] = useState([]);
   const [allPrograms, setAllPrograms] = useState([]);
@@ -318,10 +319,13 @@ export default function ProgramListPage() {
         : user?.role === 'admin'
         ? allFetched.filter(p => !p.agency || p.agency === 'DSWD')
         : allFetched;
+      const barangayScopedPrograms = isBarangayScopedStaff
+        ? allowedPrograms.filter(p => Number(p.barangay_id) === Number(user?.barangay_id))
+        : allowedPrograms;
 
-      setAllPrograms(allowedPrograms);
+      setAllPrograms(barangayScopedPrograms);
       // Filter out archived programs from main table list
-      setPrograms(allowedPrograms.filter(p => p.status !== 'archived'));
+      setPrograms(barangayScopedPrograms.filter(p => p.status !== 'archived'));
     } catch (err) {
       setError(getErrorMessage(err, 'Unable to load programs'));
     } finally {
