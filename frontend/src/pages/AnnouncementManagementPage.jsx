@@ -252,6 +252,7 @@ export default function AnnouncementManagementPage() {
   const isPwdOnlyAdmin = user?.role === 'pwd_admin';
   const isPwdStaff = user?.role === 'pwd_staff';
   const isPwdAdmin = isPwdOnlyAdmin || isPwdStaff;
+  const isStaffUser = ['staff', 'barangay', 'mswdo_staff', 'senior_citizen_staff', 'pwd_staff'].includes(user?.role);
   const isSectorAdmin = isMswdoAdmin || isMswdoStaff || isSeniorAdmin || isPwdAdmin;
   const [announcements, setAnnouncements] = useState([]);
   const [programs, setPrograms] = useState([]);
@@ -461,7 +462,7 @@ export default function AnnouncementManagementPage() {
     priority: 'Medium',
     status: 'published',
     expiration_date: '',
-    assigned_staff_id: isDswdStaff ? String(user?.id || '') : '',
+    assigned_staff_id: isStaffUser ? String(user?.id || '') : '',
     target_categories: [...activeAllowedCategories],
     target_programs: [],
     target_barangays: [],
@@ -681,7 +682,7 @@ export default function AnnouncementManagementPage() {
       notify_mswdo: false,
       notify_senior: false,
       notify_pwd: false,
-      assigned_staff_id: isDswdStaff ? String(user?.id || '') : '',
+      assigned_staff_id: isStaffUser ? String(user?.id || '') : '',
     });
     setIsModalOpen(true);
   };
@@ -1978,8 +1979,8 @@ export default function AnnouncementManagementPage() {
                 />
               </div>
 
-              {/* ASSIGNED STAFF SECTION */}
-              <div className="space-y-1">
+              {/* Staff accounts facilitate their own announcements; admins assign a facilitator. */}
+              {!isStaffUser && <div className="space-y-1">
                 <label className="block text-xs font-black text-slate-700 uppercase">
                   {isDswdStaff ? 'Assigned Attendance Facilitator' : 'Assign Staff to Assist Attendance (Optional)'}
                 </label>
@@ -2053,7 +2054,7 @@ export default function AnnouncementManagementPage() {
                     </p>
                   );
                 })()}
-              </div>
+              </div>}
 
               {/* TARGET AUDIENCE SELECTION SECTION */}
               <div className="border-t border-slate-200 pt-3 space-y-3">
