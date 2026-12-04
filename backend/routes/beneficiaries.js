@@ -2363,9 +2363,15 @@ router.put('/:id', authorize('admin', 'staff', 'barangay', 'mswdo_admin', 'mswdo
         });
       }
 
-      // Check for RFID uniqueness across the entire system
-      if (otherUpdates.RFID_number) {
-        const cleanRfid = String(otherUpdates.RFID_number).trim();
+      const cleanRfid = String(otherUpdates.RFID_number || '').trim();
+      if (!cleanRfid) {
+        otherUpdates.RFID_number = null;
+        otherUpdates.rfid_assigned_at = null;
+      } else if (cleanRfid.toLowerCase() === String(beneficiary.RFID_number || '').trim().toLowerCase()) {
+        // A second tap of the same card is already registered for this beneficiary.
+        delete otherUpdates.RFID_number;
+      } else {
+        // Check for RFID uniqueness across the entire system.
         const existingWithRfid = await Beneficiary.findOne({
           where: {
             RFID_number: cleanRfid,
@@ -2380,9 +2386,6 @@ router.put('/:id', authorize('admin', 'staff', 'barangay', 'mswdo_admin', 'mswdo
         }
         otherUpdates.RFID_number = cleanRfid;
         otherUpdates.rfid_assigned_at = new Date();
-      } else {
-        otherUpdates.RFID_number = null;
-        otherUpdates.rfid_assigned_at = null;
       }
     }
 

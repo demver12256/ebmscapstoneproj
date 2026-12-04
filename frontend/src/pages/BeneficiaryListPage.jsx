@@ -343,7 +343,7 @@ export default function BeneficiaryListPage() {
   const handleViewBeneficiary = (beneficiary) => {
     setViewingBeneficiary(beneficiary);
     setShowFullAccountNo(false);
-    setRfidInput(beneficiary.RFID_number || '');
+    setRfidInput('');
     setRfidMsg(null);
     setModalTab('profile');
     setAttendanceData(null);
@@ -439,6 +439,11 @@ export default function BeneficiaryListPage() {
       return;
     }
     const updatedValue = rfidInput.trim() || null;
+    const currentRfid = String(viewingBeneficiary.RFID_number || '').trim();
+    if (updatedValue && currentRfid && updatedValue.toLowerCase() === currentRfid.toLowerCase()) {
+      setRfidMsg({ type: 'error', text: 'Already registered.' });
+      return;
+    }
     if (updatedValue) {
       const duplicate = beneficiaries.find((beneficiary) => (
         beneficiary.id !== viewingBeneficiary.id
@@ -1593,13 +1598,13 @@ export default function BeneficiaryListPage() {
                               <input
                                 type="text"
                                 value={rfidInput}
-                                onChange={(e) => setRfidInput(e.target.value)}
-                                placeholder="Scan or enter RFID card number (e.g. RFID-0001)..."
+                                onChange={(e) => { setRfidInput(e.target.value); setRfidMsg(null); }}
+                                placeholder={viewingBeneficiary.RFID_number ? 'Tap a new RFID card to replace the current card...' : 'Tap or enter RFID card number...'}
                                 className="flex-1 px-3.5 py-2 border border-slate-300 rounded-xl text-sm font-mono focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-slate-50/50"
                               />
                               <button
                                 type="submit"
-                                disabled={rfidSaving}
+                                disabled={rfidSaving || !rfidInput.trim()}
                                 className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-xs transition shrink-0"
                               >
                                 {rfidSaving ? 'Saving...' : 'Save RFID'}

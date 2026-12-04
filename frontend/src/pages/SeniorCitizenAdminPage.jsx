@@ -324,7 +324,7 @@ export default function SeniorCitizenAdminPage() {
   // Open Beneficiary Profile Modal
   const handleOpenBeneficiary = async (b) => {
     setViewingBeneficiary(b);
-    setRfidInput(b.RFID_number || '');
+    setRfidInput('');
     setRfidMessage(null);
     setActiveModalTab('overview');
 
@@ -343,15 +343,31 @@ export default function SeniorCitizenAdminPage() {
   // Save RFID
   const handleSaveRfid = async () => {
     if (!viewingBeneficiary) return;
+    const nextRfid = rfidInput.trim();
+    if (!nextRfid) {
+      setRfidMessage({ type: 'error', text: 'I-tap o ilagay muna ang RFID number.' });
+      return;
+    }
+    const currentRfid = String(viewingBeneficiary.RFID_number || '').trim();
+    if (currentRfid && nextRfid.toLowerCase() === currentRfid.toLowerCase()) {
+      setRfidMessage({ type: 'error', text: 'Already registered.' });
+      return;
+    }
+    const duplicate = beneficiaries.some((item) => item.id !== viewingBeneficiary.id
+      && String(item.RFID_number || '').trim().toLowerCase() === nextRfid.toLowerCase());
+    if (duplicate) {
+      setRfidMessage({ type: 'error', text: 'Already registered. Gumamit ng ibang RFID card.' });
+      return;
+    }
     setSavingRfid(true);
     setRfidMessage(null);
     try {
-      await beneficiaryApi.update(viewingBeneficiary.id, { RFID_number: rfidInput.trim() || null });
+      await beneficiaryApi.update(viewingBeneficiary.id, { RFID_number: nextRfid });
       setRfidMessage({ type: 'success', text: 'RFID successfully assigned/updated!' });
       
       // Update local state
-      setBeneficiaries(prev => prev.map(item => item.id === viewingBeneficiary.id ? { ...item, RFID_number: rfidInput.trim() || null } : item));
-      setViewingBeneficiary(prev => ({ ...prev, RFID_number: rfidInput.trim() || null }));
+      setBeneficiaries(prev => prev.map(item => item.id === viewingBeneficiary.id ? { ...item, RFID_number: nextRfid } : item));
+      setViewingBeneficiary(prev => ({ ...prev, RFID_number: nextRfid }));
     } catch (err) {
       setRfidMessage({ type: 'error', text: err.response?.data?.message || 'Failed to update RFID.' });
     } finally {
@@ -1344,14 +1360,15 @@ export default function SeniorCitizenAdminPage() {
                       <input
                         type="text"
                         value={rfidInput}
-                        onChange={(e) => setRfidInput(e.target.value)}
-                        placeholder="e.g. 0004567891"
+                        onChange={(e) => { setRfidInput(e.target.value); setRfidMessage(null); }}
+                        placeholder={viewingBeneficiary.RFID_number ? 'Tap a new RFID card to replace the current card...' : 'Tap or enter RFID number...'}
                         className="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-rose-500 focus:outline-none"
                       />
+                      {viewingBeneficiary.RFID_number && <span className="self-center text-[11px] text-slate-500">Current: {viewingBeneficiary.RFID_number}</span>}
                       <button
                         type="button"
                         onClick={handleSaveRfid}
-                        disabled={savingRfid}
+                        disabled={savingRfid || !rfidInput.trim()}
                         className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs disabled:opacity-50 transition"
                       >
                         {savingRfid ? 'Saving...' : 'Update RFID'}

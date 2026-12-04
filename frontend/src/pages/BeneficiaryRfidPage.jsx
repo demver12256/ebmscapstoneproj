@@ -35,25 +35,29 @@ export default function BeneficiaryRfidPage() {
       return;
     }
 
-    setLoading(true);
     setError(null);
     setSuccess(null);
+    const nextRfid = rfidNumber.trim();
+    const currentRfid = String(selectedBeneficiary.RFID_number || '').trim();
+    if (currentRfid && nextRfid.toLowerCase() === currentRfid.toLowerCase()) {
+      setError('Already registered.');
+      return;
+    }
+    const existingBeneficiary = beneficiaries.find((b) => (
+      b.id !== selectedBeneficiary.id
+      && String(b.RFID_number || '').trim().toLowerCase() === nextRfid.toLowerCase()
+    ));
+    if (existingBeneficiary) {
+      setError('Already registered. Gumamit ng ibang RFID card.');
+      return;
+    }
+
+    setLoading(true);
 
     try {
-      // Check if RFID already exists
-      const existingBeneficiary = beneficiaries.find(
-        (b) => b.RFID_number === rfidNumber.trim() && b.id !== selectedBeneficiary.id
-      );
-
-      if (existingBeneficiary) {
-        setError(`RFID ${rfidNumber.trim()} is already assigned to another beneficiary`);
-        setLoading(false);
-        return;
-      }
-
       // Update beneficiary with new RFID
       await beneficiaryApi.update(selectedBeneficiary.id, {
-        RFID_number: rfidNumber.trim()
+        RFID_number: nextRfid
       });
 
       setSuccess(`✓ RFID registered successfully!`);
@@ -62,14 +66,14 @@ export default function BeneficiaryRfidPage() {
       setBeneficiaries(
         beneficiaries.map((b) =>
           b.id === selectedBeneficiary.id
-            ? { ...b, RFID_number: rfidNumber.trim() }
+            ? { ...b, RFID_number: nextRfid }
             : b
         )
       );
 
       setSelectedBeneficiary({
         ...selectedBeneficiary,
-        RFID_number: rfidNumber.trim()
+        RFID_number: nextRfid
       });
 
       setRfidNumber('');
@@ -79,7 +83,7 @@ export default function BeneficiaryRfidPage() {
         setSelectedBeneficiary(null);
       }, 2000);
     } catch (err) {
-      setError(err.message || 'Failed to register RFID');
+      setError(err.response?.data?.message || err.message || 'Failed to register RFID');
     } finally {
       setLoading(false);
     }
@@ -137,7 +141,7 @@ export default function BeneficiaryRfidPage() {
         <button
           onClick={() => {
             setSelectedBeneficiary(row);
-            setRfidNumber(row.RFID_number || '');
+            setRfidNumber('');
             setError(null);
             setSuccess(null);
           }}
@@ -294,7 +298,7 @@ export default function BeneficiaryRfidPage() {
                 <div className="flex gap-3 pt-2">
                   <button
                     type="submit"
-                    disabled={loading}
+                    disabled={loading || !rfidNumber.trim()}
                     className="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold rounded-lg transition-colors"
                   >
                     {loading ? 'Saving...' : 'Save RFID'}
