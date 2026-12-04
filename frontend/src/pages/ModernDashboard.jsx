@@ -42,6 +42,7 @@ export default function ModernDashboard() {
   const isPwdAdmin = user?.role === 'pwd_admin' || user?.role === 'pwd_staff';
   const isMswdoAdmin = user?.role === 'mswdo_admin';
   const isMswdoStaff = user?.role === 'mswdo_staff';
+  const isDswdFieldStaff = ['staff', 'barangay'].includes(user?.role);
   const isAnyMswdo = isMswdoAdmin || isMswdoStaff;
   const isSectorAdmin = isAnyMswdo || isSeniorAdmin || isPwdAdmin;
   const canAccessPending = ['admin', 'staff', 'barangay', 'senior_citizen_admin', 'pwd_admin', 'senior_citizen_staff', 'pwd_staff'].includes(user?.role);
@@ -118,7 +119,9 @@ export default function ModernDashboard() {
     parseFloat(previousMonthData.total || 0)
   );
 
-  const totalBeneficiaries = isSeniorAdmin
+  const totalBeneficiaries = isDswdFieldStaff
+    ? (Number(summary?.fourPsCount) || 0)
+    : isSeniorAdmin
     ? (summary?.seniorCitizensCount || summary?.approvedCount || 0)
     : isPwdAdmin
       ? (summary?.pwdCount || summary?.approvedCount || 0)
@@ -170,9 +173,11 @@ export default function ModernDashboard() {
     const c = String(a.category || '').toLowerCase();
     return (c.includes('4ps') || c.includes('pantawid')) && !c.includes('senior') && !c.includes('pwd') && !c.includes('disabilit');
   });
-  const pendingCount = (summary?.pendingApplications !== undefined && summary?.pendingApplications > 0)
+  const pendingCount = isDswdFieldStaff && summary?.pendingApplications !== undefined
     ? summary.pendingApplications
-    : pendingApplicationsList.length;
+    : (summary?.pendingApplications !== undefined && summary?.pendingApplications > 0)
+      ? summary.pendingApplications
+      : pendingApplicationsList.length;
 
   // Minimalist KPI Stat Cards Config
   const stats = isSeniorAdmin ? [
@@ -421,7 +426,9 @@ export default function ModernDashboard() {
     }])
   ];
 
-  const categoryData = isSeniorAdmin ? [
+  const categoryData = isDswdFieldStaff ? [
+    { name: '4Ps Beneficiaries', value: summary?.fourPsCount || 0, color: '#2563EB' }
+  ] : isSeniorAdmin ? [
     { name: 'Senior Pensioners', value: summary?.seniorCitizensCount || summary?.approvedCount || 1, color: '#E11D48' },
     { name: 'Pending Applications', value: pendingApplicationsList.length, color: '#F59E0B' }
   ] : isPwdAdmin ? [
@@ -438,7 +445,7 @@ export default function ModernDashboard() {
     { name: 'PWD Program', value: summary?.pwdCount || 0, color: '#F59E0B' }
   ];
 
-  const totalCategorySum = categoryData.reduce((acc, cur) => acc + cur.value, 0) || 1;
+  const totalCategorySum = categoryData.reduce((acc, cur) => acc + cur.value, 0);
 
   // Filtered applications by sector
   const filteredAppsForActivity = applications.filter(app => {
@@ -473,7 +480,10 @@ export default function ModernDashboard() {
     { id: 10, barangay_name: 'Tabinay' },
   ];
 
-  const barangayChartData = (barangays.length > 0 ? barangays : defaultBarangaysList).map(b => {
+  const scopedBarangayList = isDswdFieldStaff
+    ? barangays.filter((b) => Number(b.id) === Number(user?.barangay_id))
+    : (barangays.length > 0 ? barangays : defaultBarangaysList);
+  const barangayChartData = scopedBarangayList.map(b => {
     const match = (summary?.barangayCounts || []).find(bc => Number(bc.barangay_id) === Number(b.id));
     return {
       barangay: (b.barangay_name || '').replace('Barangay ', 'Brgy. '),
@@ -535,7 +545,9 @@ export default function ModernDashboard() {
             Welcome back, {user?.first_name || 'System'}
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            {isSeniorAdmin
+            {isDswdFieldStaff
+              ? 'Barangay-level overview of 4Ps beneficiaries, programs, and aid distributions.'
+              : isSeniorAdmin
               ? 'Office of Senior Citizens Affairs (OSCA) — Social Pension, Welfare, and Assembly Overview.'
               : isPwdAdmin
                 ? 'Persons with Disability Affairs Office (PDAO) — Disability Welfare, Inclusion, and Assistive Services.'
@@ -633,7 +645,9 @@ export default function ModernDashboard() {
           <div className="flex items-center justify-between gap-2 mb-4">
             <div>
               <h3 className="text-sm font-bold text-slate-900">
-                {isSeniorAdmin 
+                {isDswdFieldStaff
+                  ? '4Ps Beneficiary Distribution Trend'
+                  : isSeniorAdmin
                   ? 'Senior Citizens Registry by Barangay' 
                   : isPwdAdmin 
                     ? 'PWD Registry by Barangay' 
@@ -642,7 +656,9 @@ export default function ModernDashboard() {
                       : 'Monthly Distribution Trend'}
               </h3>
               <p className="text-xs text-slate-400 mt-0.5">
-                {isSeniorAdmin
+                {isDswdFieldStaff
+                  ? '4Ps beneficiary aid distributions for your assigned barangay'
+                  : isSeniorAdmin
                   ? 'Verified senior citizen social pension beneficiaries across barangays'
                   : isPwdAdmin
                     ? 'Verified persons with disabilities across barangays'
@@ -734,10 +750,10 @@ export default function ModernDashboard() {
         <div className="lg:col-span-4 p-5 rounded-xl bg-white border border-slate-200/80 shadow-2xs flex flex-col justify-between">
           <div>
             <h3 className="text-sm font-bold text-slate-900">
-              {isSeniorAdmin ? 'OSCA Sector Demographics' : isPwdAdmin ? 'PDAO Sector Demographics' : isAnyMswdo ? 'MSWDO Sector Demographics' : 'Category Distribution'}
+              {isDswdFieldStaff ? '4Ps Beneficiary Overview' : isSeniorAdmin ? 'OSCA Sector Demographics' : isPwdAdmin ? 'PDAO Sector Demographics' : isAnyMswdo ? 'MSWDO Sector Demographics' : 'Category Distribution'}
             </h3>
             <p className="text-xs text-slate-400 mt-0.5">
-              {isSeniorAdmin ? 'Senior citizen social pension status' : isPwdAdmin ? 'PWD registry status' : isAnyMswdo ? '4Ps, Senior Citizen (OSCA), and PWD (PDAO) roster breakdown' : 'Beneficiary roster breakdown'}
+              {isDswdFieldStaff ? 'Approved 4Ps beneficiaries in your assigned barangay' : isSeniorAdmin ? 'Senior citizen social pension status' : isPwdAdmin ? 'PWD registry status' : isAnyMswdo ? '4Ps, Senior Citizen (OSCA), and PWD (PDAO) roster breakdown' : 'Beneficiary roster breakdown'}
             </p>
           </div>
 
@@ -770,7 +786,7 @@ export default function ModernDashboard() {
           {/* Minimalist Legend List */}
           <div className="space-y-1.5 pt-2 border-t border-slate-100">
             {categoryData.map((cat, index) => {
-              const pct = Math.round((cat.value / totalCategorySum) * 100);
+              const pct = totalCategorySum > 0 ? Math.round((cat.value / totalCategorySum) * 100) : 0;
               return (
                 <div key={index} className="flex items-center justify-between text-xs py-1 px-2 rounded-lg hover:bg-slate-50 transition">
                   <div className="flex items-center gap-2 min-w-0">

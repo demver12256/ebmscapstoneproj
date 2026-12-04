@@ -214,11 +214,14 @@ router.get('/summary', authorize('admin', 'staff', 'barangay', 'mswdo_admin', 'm
   try {
     const isBarangayScoped = getIsBarangayScoped(req.user);
     const isMswdo = isMswdoRole(req.user.role);
+    const isDswdFieldStaff = ['staff', 'barangay'].includes(req.user.role);
     const barangayId = req.user.barangay_id;
 
     // Beneficiary where scoping
     const beneficiaryWhere = {};
-    if (isBarangayScoped && barangayId) {
+    if (isDswdFieldStaff) {
+      beneficiaryWhere.barangay_id = barangayId || -1;
+    } else if (isBarangayScoped && barangayId) {
       beneficiaryWhere.barangay_id = barangayId;
     }
     // Scope based on sector role
@@ -231,8 +234,11 @@ router.get('/summary', authorize('admin', 'staff', 'barangay', 'mswdo_admin', 'm
       ];
     } else if (isMswdoRole(req.user.role)) {
       beneficiaryWhere[Op.or] = MSWDO_CATEGORY_FILTER[Op.or];
-    } else if (['barangay'].includes(req.user.role)) {
-      beneficiaryWhere.category = { [Op.like]: '%4Ps%' };
+    } else if (isDswdFieldStaff) {
+      beneficiaryWhere[Op.or] = [
+        { category: { [Op.like]: '%4Ps%' } },
+        { category: { [Op.like]: '%Pantawid%' } },
+      ];
     }
 
     // ── Core counts ──
@@ -241,7 +247,9 @@ router.get('/summary', authorize('admin', 'staff', 'barangay', 'mswdo_admin', 'm
     });
 
     const programWhere = { status: 'active' };
-    if (isBarangayScoped && barangayId) {
+    if (isDswdFieldStaff) {
+      programWhere.barangay_id = barangayId || -1;
+    } else if (isBarangayScoped && barangayId) {
       programWhere.barangay_id = barangayId;
     }
     if (isSeniorRole(req.user.role)) {
@@ -266,7 +274,9 @@ router.get('/summary', authorize('admin', 'staff', 'barangay', 'mswdo_admin', 'm
 
     // ── Distribution Event stats ──
     const eventWhere = {};
-    if (isBarangayScoped && barangayId) {
+    if (isDswdFieldStaff) {
+      eventWhere.barangay_id = barangayId || -1;
+    } else if (isBarangayScoped && barangayId) {
       eventWhere.barangay_id = barangayId;
     }
     if (isMswdoRole(req.user.role)) {
@@ -295,18 +305,21 @@ router.get('/summary', authorize('admin', 'staff', 'barangay', 'mswdo_admin', 'm
 
     // ── Total distributed funds (from transactions) ──
     const txnWhere = {};
-    if (isBarangayScoped && barangayId) {
-      txnWhere.distribution_event_id = {
-        [Op.in]: sequelize.literal(`(SELECT id FROM distribution_events WHERE barangay_id = ${sequelize.escape(barangayId)})`)
-      };
-    }
     if (isMswdoRole(req.user.role)) {
       txnWhere.distribution_event_id = {
         [Op.in]: sequelize.literal(`(SELECT id FROM distribution_events WHERE agency = 'MSWDO')`)
       };
     } else if (['admin', 'staff', 'barangay'].includes(req.user.role)) {
+      const eventScope = ["agency = 'DSWD'"];
+      if (isDswdFieldStaff) {
+        eventScope.push(`barangay_id = ${sequelize.escape(barangayId || -1)}`);
+      }
       txnWhere.distribution_event_id = {
-        [Op.in]: sequelize.literal(`(SELECT id FROM distribution_events WHERE agency = 'DSWD')`)
+        [Op.in]: sequelize.literal(`(SELECT id FROM distribution_events WHERE ${eventScope.join(' AND ')})`)
+      };
+    } else if (isBarangayScoped && barangayId) {
+      txnWhere.distribution_event_id = {
+        [Op.in]: sequelize.literal(`(SELECT id FROM distribution_events WHERE barangay_id = ${sequelize.escape(barangayId)})`)
       };
     }
     const regularFunds = await DistributionTransaction.sum('amount', {
@@ -358,6 +371,17 @@ router.get('/summary', authorize('admin', 'staff', 'barangay', 'mswdo_admin', 'm
           ],
         },
       });
+    } else if (isDswdFieldStaff) {
+      fourPsCount = await Beneficiary.count({
+        where: {
+          ...beneficiaryWhere,
+          status: 'Approved',
+          [Op.or]: [
+            { category: { [Op.like]: '%4Ps%' } },
+            { category: { [Op.like]: '%Pantawid%' } },
+          ],
+        },
+      });
     } else {
       fourPsCount = await Beneficiary.count({
         where: {
@@ -387,10 +411,17 @@ router.get('/summary', authorize('admin', 'staff', 'barangay', 'mswdo_admin', 'm
 
     // ── Application counts ──
     let pendingAppWhere = { ...beneficiaryWhere };
-    if (['admin', 'staff', 'barangay'].includes(req.user.role)) {
+    if (isDswdFieldStaff) {
+      pendingAppWhere = {
+        barangay_id: barangayId || -1,
+        [Op.or]: [
+          { category: { [Op.like]: '%4Ps%' } },
+          { category: { [Op.like]: '%Pantawid%' } }
+        ]
+      };
+    } else if (req.user.role === 'admin') {
       // DSWD Admin & Staff strictly manage 4Ps applications
       pendingAppWhere = {
-        ...(isBarangayScoped && barangayId ? { barangay_id: barangayId } : {}),
         [Op.or]: [
           { category: { [Op.like]: '%4Ps%' } },
           { category: { [Op.like]: '%Pantawid%' } }
@@ -419,7 +450,11 @@ router.get('/summary', authorize('admin', 'staff', 'barangay', 'mswdo_admin', 'm
 
     // ── Enrollment count ──
     let enrollWhere = { status: 'active' };
-    if (isBarangayScoped && barangayId) {
+    if (isDswdFieldStaff) {
+      enrollWhere.beneficiary_id = {
+        [Op.in]: sequelize.literal(`(SELECT id FROM beneficiaries WHERE barangay_id = ${sequelize.escape(barangayId || -1)} AND (category LIKE '%4Ps%' OR category LIKE '%Pantawid%'))`)
+      };
+    } else if (isBarangayScoped && barangayId) {
       enrollWhere.beneficiary_id = {
         [Op.in]: sequelize.literal(`(SELECT id FROM beneficiaries WHERE barangay_id = ${sequelize.escape(barangayId)})`)
       };
@@ -491,7 +526,9 @@ router.get('/summary', authorize('admin', 'staff', 'barangay', 'mswdo_admin', 'm
 
     // ── Assistance Request stats ──
     const assistWhere = {};
-    if (isBarangayScoped && barangayId) {
+    if (isDswdFieldStaff) {
+      assistWhere.barangay_id = barangayId || -1;
+    } else if (isBarangayScoped && barangayId) {
       assistWhere.barangay_id = barangayId;
     }
     if (['mswdo_admin', 'mswdo_staff'].includes(req.user.role)) {
@@ -526,8 +563,11 @@ router.get('/summary', authorize('admin', 'staff', 'barangay', 'mswdo_admin', 'm
       announcement_id: { [Op.in]: attendanceAnnouncementIds.length ? attendanceAnnouncementIds : [-1] },
     };
     const attendanceBeneficiaryWhere = { ...beneficiaryWhere };
-    if (['admin', 'staff', 'barangay'].includes(req.user.role)) {
-      attendanceBeneficiaryWhere.category = { [Op.like]: '%4Ps%' };
+    if (isDswdFieldStaff) {
+      attendanceBeneficiaryWhere[Op.or] = [
+        { category: { [Op.like]: '%4Ps%' } },
+        { category: { [Op.like]: '%Pantawid%' } },
+      ];
     }
     const attendanceBeneficiaryInclude = [{
       model: Beneficiary,
@@ -626,6 +666,15 @@ router.get('/monthly-distribution', authorize('admin', 'staff', 'barangay', 'msw
   try {
     const isMswdo = isMswdoRole(req.user.role);
     const isDswd = ['admin', 'staff', 'barangay'].includes(req.user.role);
+    const isDswdFieldStaff = ['staff', 'barangay'].includes(req.user.role);
+
+    if (isDswdFieldStaff && !req.user.barangay_id) {
+      return res.json({ success: true, data: [] });
+    }
+
+    const barangayScope = isDswdFieldStaff
+      ? `AND de.barangay_id = ${sequelize.escape(req.user.barangay_id)}`
+      : '';
 
     const query = `
       SELECT 
@@ -637,6 +686,7 @@ router.get('/monthly-distribution', authorize('admin', 'staff', 'barangay', 'msw
       WHERE dt.status = 'released'
         AND dt.released_at IS NOT NULL
       ${isMswdo ? `AND de.agency = 'MSWDO'` : (isDswd ? `AND de.agency = 'DSWD'` : '')}
+      ${barangayScope}
       GROUP BY DATE_FORMAT(dt.released_at, '%Y-%m')
       ORDER BY month ASC
     `;
