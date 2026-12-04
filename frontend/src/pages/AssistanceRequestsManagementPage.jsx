@@ -38,6 +38,7 @@ export default function AssistanceRequestsManagementPage() {
   const { user } = useAuth();
   const isMswdo = user?.role === 'mswdo_admin' || user?.role === 'mswdo_staff';
   const isDswdStaff = user?.role === 'barangay' || user?.role === 'staff';
+  const isAdmin = ['admin', 'mswdo_admin', 'senior_citizen_admin', 'pwd_admin'].includes(user?.role);
   const canManageStatus = ['admin', 'staff', 'barangay', 'mswdo_admin', 'mswdo_staff'].includes(user?.role);
 
   // Unified Requests State
@@ -447,18 +448,20 @@ export default function AssistanceRequestsManagementPage() {
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={openCreateModal}
-            className={`px-4 py-2.5 rounded-xl text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md transition-all shrink-0 cursor-pointer ${
-              isMswdo
-                ? 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-500/20'
-                : 'bg-blue-600 hover:bg-blue-700 shadow-blue-500/20'
-            }`}
-          >
-            <Plus className="w-4 h-4" />
-            New Assistance Request
-          </button>
+          {!isAdmin && (
+            <button
+              type="button"
+              onClick={openCreateModal}
+              className={`px-4 py-2.5 rounded-xl text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md transition-all shrink-0 cursor-pointer ${
+                isMswdo
+                  ? 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-500/20'
+                  : 'bg-blue-600 hover:bg-blue-700 shadow-blue-500/20'
+              }`}
+            >
+              <Plus className="w-4 h-4" />
+              New Assistance Request
+            </button>
+          )}
         </div>
       </div>
 
