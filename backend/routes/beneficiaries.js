@@ -24,6 +24,12 @@ const PWD_DISABILITY_TYPES = [
   'Rare Disease',
 ];
 const PWD_PRIVATE_FIELDS = ['type_of_disability', 'specific_disability', 'disability_cause'];
+const isRepeatedRfidValue = (value) => {
+  const code = String(value || '').trim();
+  if (!code || code.length % 2 !== 0) return false;
+  const halfLength = code.length / 2;
+  return code.slice(0, halfLength) === code.slice(halfLength);
+};
 const serializeBeneficiaryForRole = (beneficiary, role) => {
   const data = beneficiary?.toJSON ? beneficiary.toJSON() : { ...beneficiary };
   if (!isPwdRole(role) && role !== 'admin') PWD_PRIVATE_FIELDS.forEach((field) => delete data[field]);
@@ -2364,6 +2370,12 @@ router.put('/:id', authorize('admin', 'staff', 'barangay', 'mswdo_admin', 'mswdo
       }
 
       const cleanRfid = String(otherUpdates.RFID_number || '').trim();
+      if (isRepeatedRfidValue(cleanRfid)) {
+        return res.status(409).json({
+          success: false,
+          message: 'Na-detect ang dobleng tap. I-scan ang RFID card nang isang beses lang.',
+        });
+      }
       if (!cleanRfid) {
         otherUpdates.RFID_number = null;
         otherUpdates.rfid_assigned_at = null;

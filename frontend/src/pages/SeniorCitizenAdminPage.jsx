@@ -11,6 +11,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import * as XLSX from 'xlsx';
 import { useAuth } from '../context/AuthContext';
 import { isSeniorAnnouncementVisibleToUser } from '../utils/announcementAudience';
+import { isRepeatedRfidRead, repeatedRfidMessage } from '../utils/rfid';
 import { 
   beneficiaryApi, 
   programApi, 
@@ -346,6 +347,11 @@ export default function SeniorCitizenAdminPage() {
     const nextRfid = rfidInput.trim();
     if (!nextRfid) {
       setRfidMessage({ type: 'error', text: 'I-tap o ilagay muna ang RFID number.' });
+      return;
+    }
+    if (isRepeatedRfidRead(nextRfid)) {
+      setRfidInput('');
+      setRfidMessage({ type: 'error', text: repeatedRfidMessage });
       return;
     }
     const currentRfid = String(viewingBeneficiary.RFID_number || '').trim();

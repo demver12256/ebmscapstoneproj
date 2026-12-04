@@ -16,6 +16,7 @@ import ConfirmModal from '../components/ui/ConfirmModal';
 import { beneficiaryApi, barangayApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { findBeneficiaryDocument, VALID_ID_DOCUMENT_LABEL } from '../utils/beneficiaryDocuments';
+import { isRepeatedRfidRead, repeatedRfidMessage } from '../utils/rfid';
 
 const PWD_DISABILITY_TYPES = [
   'Deaf / Hard of Hearing',
@@ -439,6 +440,11 @@ export default function BeneficiaryListPage() {
       return;
     }
     const updatedValue = rfidInput.trim() || null;
+    if (updatedValue && isRepeatedRfidRead(updatedValue)) {
+      setRfidInput('');
+      setRfidMsg({ type: 'error', text: repeatedRfidMessage });
+      return;
+    }
     const currentRfid = String(viewingBeneficiary.RFID_number || '').trim();
     if (updatedValue && currentRfid && updatedValue.toLowerCase() === currentRfid.toLowerCase()) {
       setRfidMsg({ type: 'error', text: 'Already registered.' });

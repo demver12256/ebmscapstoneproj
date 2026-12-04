@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { X, Smartphone, CheckCircle, AlertCircle } from 'lucide-react';
 import Table from '../components/ui/Table';
 import { beneficiaryApi } from '../services/api';
+import { isRepeatedRfidRead, repeatedRfidMessage } from '../utils/rfid';
 
 export default function BeneficiaryRfidPage() {
   const [beneficiaries, setBeneficiaries] = useState([]);
@@ -38,6 +39,11 @@ export default function BeneficiaryRfidPage() {
     setError(null);
     setSuccess(null);
     const nextRfid = rfidNumber.trim();
+    if (isRepeatedRfidRead(nextRfid)) {
+      setRfidNumber('');
+      setError(repeatedRfidMessage);
+      return;
+    }
     const currentRfid = String(selectedBeneficiary.RFID_number || '').trim();
     if (currentRfid && nextRfid.toLowerCase() === currentRfid.toLowerCase()) {
       setError('Already registered.');
