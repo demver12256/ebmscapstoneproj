@@ -4,6 +4,9 @@ import { Smartphone, CheckCircle, AlertCircle, Clock, Download, Users, ArrowLeft
 import { announcementApi } from '../services/api';
 import * as XLSX from 'xlsx';
 import { getAnnouncementEndDateTime } from '../utils/announcementSchedule';
+import { useAuth } from '../context/AuthContext';
+import { useOfflineAttendanceSync } from '../hooks/useOfflineAttendanceSync';
+import { queueAttendanceScan } from '../utils/offlineAttendanceQueue';
 
 // Helper to determine if announcement is active for attendance recording
 const isAnnouncementActiveForAttendance = (ann) => {
@@ -27,6 +30,7 @@ const isAnnouncementActiveForAttendance = (ann) => {
 };
 
 export default function RfidAnnouncementScannerPage() {
+  const { user } = useAuth();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const preselectedId = searchParams.get('id');
@@ -40,7 +44,16 @@ export default function RfidAnnouncementScannerPage() {
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(null);
   const [stats, setStats] = useState({ total_expected: 0, total_present: 0, total_absent: 0, percentage: 0 });
+  const [queueRefreshVersion, setQueueRefreshVersion] = useState(0);
   const rfidInputRef = useRef(null);
+  const { isOnline, queueSummary, refreshQueueSummary, syncNow, clearReviewItems } = useOfflineAttendanceSync(
+    user?.id,
+    (results) => {
+      setQueueRefreshVersion((version) => version + 1);
+      setSuccess(`${results.length} offline attendance scan(s) synced and confirmed.`);
+      setTimeout(() => setSuccess(null), 5000);
+    }
+  );
 
   // Load announcements
   useEffect(() => {
@@ -108,7 +121,7 @@ export default function RfidAnnouncementScannerPage() {
       }
     };
     loadStats();
-  }, [selectedAnnouncement, announcements]);
+  }, [selectedAnnouncement, announcements, queueRefreshVersion]);
 
   useEffect(() => {
     if (rfidInputRef.current && selectedAnnouncement) {
@@ -234,11 +247,41 @@ export default function RfidAnnouncementScannerPage() {
     try {
       const scannedCode = rfidInput.trim();
 
-      const res = await announcementApi.scanRfid(selectedAnnouncement, {
-        RFID_number: scannedCode,
+      const queuedScan = await queueAttendanceScan({
+        announcementId: selectedAnnouncement,
+        code: scannedCode,
+        userId: user?.id,
       });
+      await refreshQueueSummary();
+      if (queuedScan.duplicate) {
+        setError('Naka-pending na ang card na ito para sa event na ito. Hihintayin ang sync; huwag i-tap ulit.');
+        setRfidInput('');
+        return;
+      }
 
-      const data = res.data;
+      const syncResults = await syncNow();
+      const scanResult = syncResults.find((item) => item.id === queuedScan.id);
+      if (scanResult?.status === 'needs_review') {
+        setError(`Hindi tinanggap ang scan at kailangan itong suriin: ${scanResult.message || 'Pakisuri ang event at RFID/QR.'}`);
+        setRfidInput('');
+        return;
+      }
+      if (scanResult?.status === 'login_required') {
+        setError('Naka-save muna ang scan sa device. Mag-sign in ulit para maipadala ito sa server.');
+        setRfidInput('');
+        return;
+      }
+      if (!scanResult || scanResult.status === 'pending') {
+        setError('Naka-save ang scan sa device at naka-pending ang sync. Hindi pa ito kumpirmadong attendance hangga’t hindi tinatanggap ng server.');
+        setRfidInput('');
+        return;
+      }
+
+      const data = scanResult.response || {
+        already_present: scanResult.status === 'duplicate',
+        duplicate: scanResult.status === 'duplicate',
+        message: scanResult.message || 'Attendance was already recorded for this beneficiary.',
+      };
       const isDuplicate = Boolean(data.already_present || data.duplicate);
       if (isDuplicate) {
         setError(`⚠️ ${data.message}`);
@@ -308,6 +351,31 @@ export default function RfidAnnouncementScannerPage() {
           <p className="text-sm text-slate-600 mt-1">Tap RFID cards to record attendance for events and programs.</p>
         </div>
       </div>
+
+      {(!isOnline || queueSummary.pending > 0 || queueSummary.needsReview > 0) && (
+        <div className={`rounded-xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+          queueSummary.needsReview > 0
+            ? 'bg-rose-50 border-rose-200 text-rose-900'
+            : 'bg-amber-50 border-amber-200 text-amber-900'
+        }`}>
+          <div>
+            <p className="font-bold text-sm">
+              {!isOnline ? 'Walang internet connection' : 'Offline attendance queue'}
+              {queueSummary.pending > 0 ? ` · ${queueSummary.pending} pending` : ''}
+              {queueSummary.needsReview > 0 ? ` · ${queueSummary.needsReview} needs review` : ''}
+            </p>
+            <p className="text-xs mt-1">Ang pending scan ay hindi pa kumpirmadong attendance. Hintayin ang server confirmation bago ituring na recorded.</p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            {queueSummary.pending > 0 && <button type="button" onClick={syncNow} disabled={!isOnline} className="rounded-lg bg-blue-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">Sync now</button>}
+            {queueSummary.needsReview > 0 && (
+              <button type="button" onClick={async () => { if (window.confirm('Alisin ang mga scan na tinanggihan ng server mula sa device na ito?')) await clearReviewItems(); }} className="rounded-lg border border-rose-300 bg-white px-3 py-2 text-xs font-bold text-rose-800">
+                Clear rejected scans
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Attendance Closed Notice */}
       {isSelectedEnded && (

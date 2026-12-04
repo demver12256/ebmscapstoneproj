@@ -1643,9 +1643,24 @@ router.post('/:id/scan-rfid', authorize('admin', 'staff', 'barangay'), async (re
     const expireTime = parseDateTime(announcement.event_date, timeToCheck, announcement.event_time);
     const isPastEvent = expireTime && new Date() >= expireTime;
     const isPastExpiration = announcement.expiration_date && new Date() > parseDateTime(announcement.expiration_date, '23:59');
+    const serverReceivedAt = new Date();
+    const capturedAt = req.body.offline_captured_at ? new Date(req.body.offline_captured_at) : null;
+    const startTime = announcement.event_time || '00:00';
+    const eventStart = parseDateTime(announcement.event_date, startTime, startTime);
+    const capturedWithinEvent = Boolean(
+      capturedAt &&
+      !Number.isNaN(capturedAt.getTime()) &&
+      eventStart &&
+      expireTime &&
+      capturedAt.getTime() >= eventStart.getTime() - 5 * 60 * 1000 &&
+      capturedAt.getTime() <= expireTime.getTime() + 5 * 60 * 1000 &&
+      capturedAt.getTime() <= serverReceivedAt.getTime() + 60 * 1000 &&
+      capturedAt.getTime() >= serverReceivedAt.getTime() - 72 * 60 * 60 * 1000 &&
+      (!announcement.expiration_date || capturedAt <= parseDateTime(announcement.expiration_date, '23:59'))
+    );
     const isEnded = announcement.status === 'completed' || announcement.status === 'archived' || isPastEvent || isPastExpiration;
 
-    if (isEnded) {
+    if (isEnded && !(capturedWithinEvent && announcement.status !== 'archived')) {
       if (announcement.status !== 'completed' && announcement.status !== 'archived') {
         await announcement.update({ status: 'completed' });
       }
@@ -1735,10 +1750,32 @@ router.post('/:id/scan-rfid', authorize('admin', 'staff', 'barangay'), async (re
 
     const existingAttendance = existingAttendances[0] || null;
     const isAlreadyPresent = recipient.attendance_status === 'Present' || Boolean(existingAttendance);
+    const scanTime = capturedWithinEvent ? capturedAt : serverReceivedAt;
+    const scanDate = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit', day: '2-digit',
+    }).format(scanTime);
+    const scanClock = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Manila', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false,
+    }).format(scanTime);
+    const usedOfflineCapture = capturedWithinEvent && serverReceivedAt.getTime() - capturedAt.getTime() > 2 * 60 * 1000;
 
     // Check if already marked present (whether first scanned via RFID or QR Code)
     if (isAlreadyPresent) {
-      const recordedScanTime = recipient.scanned_at || existingAttendance?.createdAt || new Date();
+      const recordedScanTime = recipient.scanned_at || existingAttendance?.createdAt || scanTime;
+      // Repair an incomplete earlier write: the recipient was marked present, but its attendance row was not created.
+      if (!existingAttendance) {
+        await Attendance.create({
+          beneficiary_id: beneficiary.id,
+          RFID_number: beneficiary.RFID_number || RFID_number,
+          event_name: announcement.title,
+          announcement_id: announcement.id,
+          scanned_by_staff_id: req.user.id,
+          attendance_date: scanDate,
+          time_in: scanClock,
+          status: 'Present',
+          remarks: `Recovered during scan retry by Staff ID ${req.user.id}`,
+        });
+      }
       if (recipient.attendance_status !== 'Present') {
         await recipient.update({
           attendance_status: 'Present',
@@ -1787,7 +1824,7 @@ router.post('/:id/scan-rfid', authorize('admin', 'staff', 'barangay'), async (re
     }
 
     // Record attendance (first time for this beneficiary in this announcement)
-    const now = new Date();
+    const now = scanTime;
     await recipient.update({
       attendance_status: 'Present',
       scanned_at: now,
@@ -1801,18 +1838,20 @@ router.post('/:id/scan-rfid', authorize('admin', 'staff', 'barangay'), async (re
       event_name: announcement.title,
       announcement_id: announcement.id,
       scanned_by_staff_id: req.user.id,
-      attendance_date: now.toISOString().split('T')[0],
-      time_in: now.toTimeString().split(' ')[0],
+      attendance_date: scanDate,
+      time_in: scanClock,
       status: 'Present',
-      remarks: `Scanned by Staff ID ${req.user.id} (${req.user.first_name} ${req.user.last_name})`,
+      remarks: usedOfflineCapture
+        ? `Client-reported offline scan captured at ${capturedAt.toISOString()} and synced at ${serverReceivedAt.toISOString()} by Staff ID ${req.user.id}`
+        : `Scanned by Staff ID ${req.user.id} (${req.user.first_name} ${req.user.last_name})`,
     });
 
     // Log to Audit Trail
     await AuditLog.create({
       user_id: req.user.id,
-      action: `RFID_ATTENDANCE_PRESENT: Scanned ${beneficiary.first_name} ${beneficiary.last_name} (${beneficiary.beneficiary_id_code}) for "${announcement.title}"`,
+      action: `${usedOfflineCapture ? 'OFFLINE_' : ''}RFID_ATTENDANCE_PRESENT: Scanned ${beneficiary.first_name} ${beneficiary.last_name} (${beneficiary.beneficiary_id_code}) for "${announcement.title}"`,
       module: 'Attendance',
-      timestamp: now,
+      timestamp: serverReceivedAt,
     });
 
     // Fetch updated attendance stats

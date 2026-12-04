@@ -7,6 +7,8 @@ import { usePagination } from '../hooks/usePagination';
 import Pagination from '../components/ui/Pagination';
 import { getAnnouncementEndDateTime } from '../utils/announcementSchedule';
 import { useAuth } from '../context/AuthContext';
+import { useOfflineAttendanceSync } from '../hooks/useOfflineAttendanceSync';
+import { queueAttendanceScan } from '../utils/offlineAttendanceQueue';
 
 // Helper to determine if announcement is active for attendance recording
 const isAnnouncementActiveForAttendance = (ann) => {
@@ -61,8 +63,17 @@ export default function RfidAttendancePage() {
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(null);
   const [duplicateWarning, setDuplicateWarning] = useState(null);
+  const [queueRefreshVersion, setQueueRefreshVersion] = useState(0);
   const rfidInputRef = useRef(null);
   const recordPagination = usePagination(scannedRecords, 10);
+  const { isOnline, queueSummary, refreshQueueSummary, syncNow, clearReviewItems } = useOfflineAttendanceSync(
+    user?.id,
+    (results) => {
+      setQueueRefreshVersion((version) => version + 1);
+      setSuccess(`${results.length} offline attendance scan(s) synced and confirmed.`);
+      setTimeout(() => setSuccess(null), 5000);
+    }
+  );
 
   // Camera QR Scanner State
   const [isCameraActive, setIsCameraActive] = useState(false);
@@ -123,7 +134,7 @@ export default function RfidAttendancePage() {
       }
     };
     loadAnnouncementDetails();
-  }, [selectedAnnouncement, announcements]);
+  }, [selectedAnnouncement, announcements, queueRefreshVersion]);
 
   useEffect(() => {
     if (rfidInputRef.current) {
@@ -286,11 +297,45 @@ export default function RfidAttendancePage() {
       const scanDate = now.toISOString().split('T')[0];
       const scanTime = now.toTimeString().split(' ')[0];
 
-      // Record attendance via announcement API
-      const response = await announcementApi.scanRfid(selectedAnnouncement, {
-        rfid_number: code,
-        RFID_number: code,
+      // Save to encrypted local storage first so a brief network outage cannot discard the tap.
+      const queuedScan = await queueAttendanceScan({
+        announcementId: selectedAnnouncement,
+        code,
+        userId: user?.id,
       });
+      await refreshQueueSummary();
+
+      if (queuedScan.duplicate) {
+        setDuplicateWarning('Naka-pending na ang card na ito para sa event na ito. Hihintayin ang sync; huwag i-tap ulit.');
+        setTimeout(() => setDuplicateWarning(null), 7000);
+        return;
+      }
+
+      const syncResults = await syncNow();
+      const scanResult = syncResults.find((item) => item.id === queuedScan.id);
+      if (scanResult?.status === 'needs_review') {
+        setError(`Hindi tinanggap ang scan at kailangan itong suriin: ${scanResult.message || 'Pakisuri ang event at RFID/QR.'}`);
+        return;
+      }
+      if (scanResult?.status === 'login_required') {
+        setError('Naka-save muna ang scan sa device. Mag-sign in ulit para maipadala ito sa server.');
+        return;
+      }
+      if (!scanResult || scanResult.status === 'pending') {
+        setSuccess(null);
+        setDuplicateWarning(null);
+        setError('Naka-save ang scan sa device at naka-pending ang sync. Hindi pa ito kumpirmadong attendance hangga’t hindi tinatanggap ng server.');
+        return;
+      }
+
+      const response = {
+        data: scanResult.response || {
+          already_present: scanResult.status === 'duplicate',
+          duplicate: scanResult.status === 'duplicate',
+          message: scanResult.message,
+          beneficiary: null,
+        },
+      };
 
       const beneficiary = response.data.beneficiary;
       if (beneficiary) {
@@ -352,7 +397,7 @@ export default function RfidAttendancePage() {
         setTimeout(() => setError(null), 5000);
       } else {
         setDuplicateWarning(null);
-        setError(`Error: ${message}`);
+        setError(`Hindi na-save ang scan sa offline queue: ${message}`);
         setTimeout(() => setError(null), 5000);
       }
     } finally {
@@ -480,6 +525,45 @@ export default function RfidAttendancePage() {
           <p className="text-sm text-slate-600 mt-1">Tap RFID cards to record attendance for announcements and events.</p>
         </div>
       </div>
+
+      {(!isOnline || queueSummary.pending > 0 || queueSummary.needsReview > 0) && (
+        <div className={`rounded-xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+          queueSummary.needsReview > 0
+            ? 'bg-rose-50 border-rose-200 text-rose-900'
+            : 'bg-amber-50 border-amber-200 text-amber-900'
+        }`}>
+          <div>
+            <p className="font-bold text-sm">
+              {!isOnline ? 'Walang internet connection' : 'Offline attendance queue'}
+              {queueSummary.pending > 0 ? ` · ${queueSummary.pending} pending` : ''}
+              {queueSummary.needsReview > 0 ? ` · ${queueSummary.needsReview} needs review` : ''}
+            </p>
+            <p className="text-xs mt-1">
+              Ang pending scan ay hindi pa kumpirmadong attendance. Hintayin ang server confirmation bago ituring na recorded.
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            {queueSummary.pending > 0 && (
+              <button type="button" onClick={syncNow} disabled={!isOnline} className="rounded-lg bg-blue-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">
+                Sync now
+              </button>
+            )}
+            {queueSummary.needsReview > 0 && (
+              <button
+                type="button"
+                onClick={async () => {
+                  if (window.confirm('Alisin ang mga scan na tinanggihan ng server mula sa device na ito?')) {
+                    await clearReviewItems();
+                  }
+                }}
+                className="rounded-lg border border-rose-300 bg-white px-3 py-2 text-xs font-bold text-rose-800"
+              >
+                Clear rejected scans
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Scanner Setup */}
       <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-6 space-y-4">
