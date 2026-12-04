@@ -368,7 +368,9 @@ export default function ModernDashboard() {
     {
       title: 'Total Beneficiaries',
       value: totalBeneficiaries,
-      badge: summary?.approvedCount !== undefined ? `${summary.approvedCount} approved` : '+0%',
+      badge: isDswdFieldStaff
+        ? `${totalBeneficiaries} approved 4Ps`
+        : summary?.approvedCount !== undefined ? `${summary.approvedCount} approved` : '+0%',
       trend: 'up',
       icon: Users,
       iconBg: 'bg-blue-50 text-blue-600 border border-blue-100',
@@ -396,14 +398,14 @@ export default function ModernDashboard() {
       onClick: () => navigate('/dashboard/distributions')
     },
     {
-      title: 'Approved Beneficiaries',
-      value: summary?.approvedCount || totalBeneficiaries,
+      title: isDswdFieldStaff ? 'Approved 4Ps Beneficiaries' : 'Approved Beneficiaries',
+      value: isDswdFieldStaff ? totalBeneficiaries : (summary?.approvedCount || totalBeneficiaries),
       badge: 'Verified',
       trend: 'up',
       icon: CheckCircle,
       iconBg: 'bg-teal-50 text-teal-600 border border-teal-100',
       badgeBg: 'bg-teal-50 text-teal-700',
-      onClick: () => navigate('/dashboard/beneficiaries')
+      onClick: () => navigate(isDswdFieldStaff ? '/dashboard/beneficiaries?category=4ps' : '/dashboard/beneficiaries')
     },
     ...(['admin', 'staff', 'barangay'].includes(user?.role) ? [{
       title: 'Pending Beneficiaries',
