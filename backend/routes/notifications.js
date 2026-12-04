@@ -1,24 +1,32 @@
 const express = require('express');
 const { authenticate } = require('../middleware/auth.middleware');
-const { Notification, Beneficiary, AnnouncementRecipient, Announcement } = require('../db');
+const { Notification, Beneficiary, AnnouncementRecipient, Announcement, User } = require('../db');
 const { checkAndProcessExpiredDistributions } = require('../utils/distributionScheduler');
 const { autoCompleteExpiredAnnouncements } = require('../utils/announcementScheduler');
 
 const router = express.Router();
 router.use(authenticate);
 
-function parseTargetBarangayIds(input) {
-  if (!input) return [];
-  let bIds = [];
-  if (typeof input === 'string') {
-    try { bIds = JSON.parse(input); } catch (e) { bIds = [input]; }
-  } else if (Array.isArray(input)) {
-    bIds = input;
-  } else {
-    bIds = [input];
+async function cleanInvalidDswdStaffAnnouncementNotifications(user, notifications) {
+  const invalidIds = [];
+  for (const notification of notifications) {
+    if (notification.reference_type !== 'announcement_staff' || !notification.reference_id) continue;
+
+    const announcement = await Announcement.findByPk(notification.reference_id, {
+      include: [{ model: User, as: 'CreatedBy', attributes: ['id', 'role'] }],
+    });
+    const createdByRole = announcement?.CreatedBy?.role;
+    const isDswdAnnouncement = ['admin', 'staff', 'barangay'].includes(createdByRole);
+    const isAssignedToThisStaff = Number(announcement?.assigned_staff_id) === Number(user.id);
+    if (!announcement || !isDswdAnnouncement || !isAssignedToThisStaff) {
+      invalidIds.push(notification.id);
+    }
   }
-  if (!Array.isArray(bIds)) bIds = [bIds];
-  return bIds.map(Number).filter((id) => !isNaN(id) && id > 0);
+
+  if (invalidIds.length > 0) {
+    await Notification.destroy({ where: { id: invalidIds, user_id: user.id } });
+  }
+  return notifications.filter((notification) => !invalidIds.includes(notification.id));
 }
 
 // ── GET / ── Get user's notifications
@@ -42,38 +50,10 @@ router.get('/', async (req, res, next) => {
     });
     const hasMore = notifications.length === limit;
 
-    // Guard for Barangay Staff: Strictly verify announcement_staff notifications belong to their barangay,
-    // UNLESS the staff member was explicitly assigned as the facilitator (assigned_staff_id)
+    // DSWD staff only receive announcements created by DSWD and assigned to them.
+    // This also removes stale cross-office notifications created by older broadcasts.
     if (req.user.role === 'staff' || req.user.role === 'barangay') {
-      const userBarangayId = req.user.barangay_id ? Number(req.user.barangay_id) : null;
-      const validNotifications = [];
-      const invalidNotifIds = [];
-
-      for (const n of notifications) {
-        if (n.reference_type === 'announcement_staff' && n.reference_id) {
-          const ann = await Announcement.findByPk(n.reference_id);
-          if (!ann) {
-            invalidNotifIds.push(n.id);
-            continue;
-          }
-          if (ann.assigned_staff_id && Number(ann.assigned_staff_id) === Number(req.user.id)) {
-            // Explicitly assigned to this staff facilitator - always valid
-            validNotifications.push(n);
-            continue;
-          }
-          const targetIds = parseTargetBarangayIds(ann.target_barangays);
-          if (!userBarangayId || !targetIds.includes(userBarangayId)) {
-            invalidNotifIds.push(n.id);
-            continue;
-          }
-        }
-        validNotifications.push(n);
-      }
-
-      if (invalidNotifIds.length > 0) {
-        await Notification.destroy({ where: { id: invalidNotifIds } });
-      }
-      notifications = validNotifications;
+      notifications = await cleanInvalidDswdStaffAnnouncementNotifications(req.user, notifications);
     }
 
     res.json({
@@ -96,26 +76,12 @@ router.get('/unread-count', async (req, res, next) => {
       autoCompleteExpiredAnnouncements().catch((e) => console.error('Error in autoCompleteExpiredAnnouncements:', e)),
     ]);
 
-    // Clean up any stray staff notifications before counting
+    // Clean up any stray cross-office announcement notifications before counting.
     if (req.user.role === 'staff' || req.user.role === 'barangay') {
-      const userBarangayId = req.user.barangay_id ? Number(req.user.barangay_id) : null;
       const unreadStaffNotifs = await Notification.findAll({
         where: { user_id: req.user.id, is_read: false, reference_type: 'announcement_staff' },
       });
-      const invalidNotifIds = [];
-      for (const n of unreadStaffNotifs) {
-        const ann = await Announcement.findByPk(n.reference_id);
-        if (!ann) {
-          invalidNotifIds.push(n.id);
-        } else if (ann.assigned_staff_id && Number(ann.assigned_staff_id) === Number(req.user.id)) {
-          // Explicitly assigned to this staff facilitator - keep it
-        } else if (!userBarangayId || !parseTargetBarangayIds(ann.target_barangays).includes(userBarangayId)) {
-          invalidNotifIds.push(n.id);
-        }
-      }
-      if (invalidNotifIds.length > 0) {
-        await Notification.destroy({ where: { id: invalidNotifIds } });
-      }
+      await cleanInvalidDswdStaffAnnouncementNotifications(req.user, unreadStaffNotifs);
     }
 
     let count = await Notification.count({

@@ -428,27 +428,11 @@ async function dispatchAnnouncementNotifications(announcement, adminUserId, { fo
     await announcement.update({ recipient_count: recipientCount });
   }
 
-  // NOTIFY ONLY ASSIGNED BARANGAY STAFF (NOT ADMIN)
-  const targetBarangayIds = parseTargetBarangayIds(announcement.target_barangays);
-  
-  // CRITICAL: Only notify barangay staff assigned to EXACTLY the target barangays
-  // Staff from other barangays MUST NOT receive notifications
-  const staffUsers = targetBarangayIds.length > 0 ? await User.findAll({
-    where: {
-      role: { [Op.in]: ['staff','barangay'] }, // Exclude 'admin' role
-      status: 'active',
-      barangay_id: { 
-        [Op.in]: targetBarangayIds, // Only staff whose barangay_id matches target barangays
-        [Op.ne]: null, // Exclude users with null barangay_id
-      },
-    },
-  }) : [];
-
-  const targetStaffUserIds = staffUsers.map((s) => s.id);
-  const preservedStaffIds = [...targetStaffUserIds];
-  if (announcement.assigned_staff_id) {
-    preservedStaffIds.push(Number(announcement.assigned_staff_id));
-  }
+  // Do not broadcast assignments to every staff member in the announcement's
+  // barangay. Only the explicitly assigned facilitator receives a notification.
+  const preservedStaffIds = announcement.assigned_staff_id
+    ? [Number(announcement.assigned_staff_id)]
+    : [];
 
   // Clean up any stale notifications for staff members whose barangays are NO LONGER targeted and who are NOT the assigned facilitator
   await Notification.destroy({
@@ -458,26 +442,6 @@ async function dispatchAnnouncementNotifications(announcement, adminUserId, { fo
       user_id: { [Op.notIn]: preservedStaffIds.length > 0 ? preservedStaffIds : [0] },
     },
   });
-
-  const staffNotifications = staffUsers.map((staff) => ({
-    user_id: staff.id,
-    title: `📢 Activity Assigned: ${announcement.title}`,
-    message: `A new announcement/activity has been scheduled for ${announcement.event_date || 'upcoming date'} at ${announcement.venue || 'designated venue'}. You are responsible for facilitating RFID attendance for targeted beneficiaries.`,
-    type: 'system',
-    reference_id: announcement.id,
-    reference_type: 'announcement_staff',
-    is_read: false,
-  }));
-
-  if (staffNotifications.length > 0) {
-    await Notification.bulkCreate(staffNotifications, { ignoreDuplicates: true });
-    
-    // Log staff notification details for verification
-    console.log(`[ANNOUNCEMENT ${announcement.id}] Notified ${staffUsers.length} staff for barangays: ${targetBarangayIds.join(', ')}`);
-    staffUsers.forEach(s => {
-      console.log(`  → Staff ID ${s.id}: ${s.first_name} ${s.last_name} (Barangay ID: ${s.barangay_id})`);
-    });
-  }
 
   // Ensure the assigned facilitator (MSWDO staff, Senior staff, PWD staff, or assigned barangay staff) receives their notification
   if (announcement.assigned_staff_id) {
@@ -631,7 +595,7 @@ async function dispatchAnnouncementNotifications(announcement, adminUserId, { fo
 
   await AuditLog.create({
     user_id: adminUserId,
-    action: `PUBLISHED_ANNOUNCEMENT: "${announcement.title}" (${matchingBeneficiaries.length} beneficiaries, ${staffUsers.length} staff notified${extraNoticeStr})`,
+    action: `PUBLISHED_ANNOUNCEMENT: "${announcement.title}" (${matchingBeneficiaries.length} beneficiaries, ${preservedStaffIds.length} facilitator notified${extraNoticeStr})`,
     module: 'Announcements',
     timestamp: new Date(),
   });
@@ -1605,18 +1569,6 @@ router.post('/', authorize('admin', 'staff', 'barangay'), async (req, res, next)
       recipient_count: previewMatches.length,
       view_count: 0,
     });
-
-    if (announcement.assigned_staff_id && Number(announcement.assigned_staff_id) !== Number(req.user.id)) {
-      Notification.create({
-        user_id: announcement.assigned_staff_id,
-        title: `📋 Na-assign Ka para sa Attendance: ${announcement.title}`,
-        message: `Ikaw ang na-assign na mag-assist ng attendance para sa aktibidad na "${announcement.title}" sa ${announcement.event_date || 'nakatakdang petsa'}${announcement.venue ? ` sa ${announcement.venue}` : ''}. Gamitin ang Attendance Scanner sa iyong portal dashboard.`,
-        type: 'announcement',
-        reference_id: announcement.id,
-        reference_type: 'announcement_staff',
-        is_read: false,
-      }).catch(err => console.error('Error notifying assigned staff:', err.message));
-    }
 
     if (finalStatus === 'published') {
       await dispatchAnnouncementNotifications(announcement, req.user.id);

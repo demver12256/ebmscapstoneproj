@@ -381,8 +381,6 @@ export default function AnnouncementManagementPage() {
     // Auto-fill active announcement form with this newly created meeting
     setFormData((prev) => {
       const autoPriority = prev.event_date ? calculatePriorityFromDate(prev.event_date) : newPreset.priority;
-      const targetsSenior = sector.toLowerCase().includes('senior');
-      const targetsPwd = sector.toLowerCase().includes('pwd') || sector.toLowerCase().includes('disabil');
       return {
         ...prev,
         title: newPreset.title,
@@ -393,8 +391,6 @@ export default function AnnouncementManagementPage() {
         end_time: newPreset.end_time,
         target_categories: newPreset.target_categories,
         target_programs: mapCategoriesToProgramIds(newPreset.target_categories, programs),
-        notify_senior: targetsSenior ? true : prev.notify_senior,
-        notify_pwd: targetsPwd ? true : prev.notify_pwd,
       };
     });
 
@@ -1800,8 +1796,6 @@ export default function AnnouncementManagementPage() {
                     if (preset) {
                       setFormData((prev) => {
                         const autoPriority = prev.event_date ? calculatePriorityFromDate(prev.event_date) : preset.priority;
-                        const targetsSenior = (preset.target_categories || []).some((c) => String(c).toLowerCase().includes('senior'));
-                        const targetsPwd = (preset.target_categories || []).some((c) => String(c).toLowerCase().includes('pwd') || String(c).toLowerCase().includes('disabil'));
                         return {
                           ...prev,
                           title: preset.title,
@@ -1812,8 +1806,6 @@ export default function AnnouncementManagementPage() {
                           end_time: preset.end_time,
                           target_categories: preset.target_categories,
                           target_programs: mapCategoriesToProgramIds(preset.target_categories, programs),
-                          notify_senior: targetsSenior ? true : prev.notify_senior,
-                          notify_pwd: targetsPwd ? true : prev.notify_pwd,
                           target_barangays: isBarangayStaff && user?.barangay_id
                             ? [Number(user.barangay_id)]
                             : (prev.target_barangays.length > 0 ? prev.target_barangays : barangays.map((b) => b.id)),
@@ -2728,15 +2720,7 @@ export default function AnnouncementManagementPage() {
                       : editingAnnouncement
                         ? 'Update Announcement'
                         : (formData.status === 'published'
-                            ? (() => {
-                                const extraNames = [];
-                                if (formData.notify_mswdo) extraNames.push('MSWDO');
-                                if (formData.notify_senior) extraNames.push('Senior Admin');
-                                if (formData.notify_pwd) extraNames.push('PWD Admin');
-                                return extraNames.length > 0
-                                  ? `Publish & Notify (+ ${extraNames.join(', ')})`
-                                  : 'Publish & Notify Direct';
-                              })()
+                            ? 'Publish & Notify'
                             : 'Save Draft')}
                   </button>
                 </div>
