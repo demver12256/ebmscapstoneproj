@@ -40,11 +40,13 @@ export default function BeneficiaryListPage() {
   const pendingPagination = usePagination(pendingApplications, 10);
   const [selectedBarangayId, setSelectedBarangayId] = useState('');
   const [selectedCategory, setSelectedCategory] = useState(
-    (user?.role === 'senior_citizen_admin' || user?.role === 'senior_citizen_staff')
-      ? 'Senior Citizens (Social Pension)' 
-      : (user?.role === 'pwd_admin' || user?.role === 'pwd_staff')
-        ? 'Persons with Disabilities (PWD)' 
-        : ''
+    (user?.role === 'staff' || user?.role === 'barangay')
+      ? '4Ps Household Beneficiary'
+      : (user?.role === 'senior_citizen_admin' || user?.role === 'senior_citizen_staff')
+        ? 'Senior Citizens (Social Pension)'
+        : (user?.role === 'pwd_admin' || user?.role === 'pwd_staff')
+          ? 'Persons with Disabilities (PWD)'
+          : ''
   );
   const [selectedIpClassification, setSelectedIpClassification] = useState('');
   const [selectedPayoutStatus, setSelectedPayoutStatus] = useState('');
@@ -121,11 +123,13 @@ export default function BeneficiaryListPage() {
     'Senior Citizens (Social Pension)',
     'Persons with Disabilities (PWD)'
   ];
-  const displayCategories = isSeniorAdmin
-    ? ['Senior Citizens (Social Pension)']
-    : isPwdAdmin
-      ? ['Persons with Disabilities (PWD)']
-      : CATEGORIES;
+  const displayCategories = isDswdStaff
+    ? ['4Ps Household Beneficiary']
+    : isSeniorAdmin
+      ? ['Senior Citizens (Social Pension)']
+      : isPwdAdmin
+        ? ['Persons with Disabilities (PWD)']
+        : CATEGORIES;
 
   const is4PsCategory = (cat) => {
     if (!cat) return false;
@@ -199,7 +203,7 @@ export default function BeneficiaryListPage() {
       setSelectedPayoutStatus(payoutParam);
     }
     const categoryParam = (params.get('category') || '').toLowerCase();
-    if (categoryParam && !isSeniorAdmin && !isPwdAdmin) {
+    if (categoryParam && !isSeniorAdmin && !isPwdAdmin && !isDswdStaff) {
       if (categoryParam.includes('senior')) {
         setSelectedCategory('Senior Citizens (Social Pension)');
       } else if (categoryParam.includes('pwd') || categoryParam.includes('disabilit')) {
@@ -208,10 +212,12 @@ export default function BeneficiaryListPage() {
         setSelectedCategory('4Ps Household Beneficiary');
       }
     }
-  }, [location, user, isMswdoAdmin, isSeniorAdmin, isPwdAdmin]);
+  }, [location, user, isMswdoAdmin, isSeniorAdmin, isPwdAdmin, isDswdStaff]);
 
   useEffect(() => {
-    if (user?.role === 'senior_citizen_admin' || user?.role === 'senior_citizen_staff') {
+    if (isDswdStaff) {
+      setSelectedCategory('4Ps Household Beneficiary');
+    } else if (user?.role === 'senior_citizen_admin' || user?.role === 'senior_citizen_staff') {
       setSelectedCategory('Senior Citizens (Social Pension)');
     } else if (user?.role === 'pwd_admin' || user?.role === 'pwd_staff') {
       setSelectedCategory('Persons with Disabilities (PWD)');
@@ -219,7 +225,7 @@ export default function BeneficiaryListPage() {
     if (user?.barangay_id && ['staff', 'barangay', 'senior_citizen_staff', 'pwd_staff'].includes(user?.role)) {
       setSelectedBarangayId(String(user.barangay_id));
     }
-  }, [user?.role, user?.barangay_id]);
+  }, [user?.role, user?.barangay_id, isDswdStaff]);
 
   const openPendingModal = async () => {
     if (!canManageApplications) return;
@@ -1052,7 +1058,7 @@ export default function BeneficiaryListPage() {
         <div>
           <div className="flex items-center gap-2 mb-1">
             <span className="px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider rounded-md bg-blue-50 text-blue-700 border border-blue-100">
-              {isSeniorAdmin ? 'OSCA Registry' : isPwdAdmin ? 'PDAO Registry' : isMswdoAdmin ? 'MSWDO Registry' : 'Beneficiary Management'}
+              {isSeniorAdmin ? 'OSCA Registry' : isPwdAdmin ? 'PDAO Registry' : isMswdoAdmin ? 'MSWDO Registry' : isDswdStaff ? 'DSWD 4Ps Registry' : 'Beneficiary Management'}
             </span>
             <span className="text-xs text-slate-400">• Bongabong, Oriental Mindoro</span>
           </div>
@@ -1068,7 +1074,9 @@ export default function BeneficiaryListPage() {
                   ? 'Municipal registry and disability welfare records for Persons with Disabilities (PWD).'
                   : isMswdoAdmin 
                     ? 'Municipal registry for Senior Citizens, Persons with Disabilities (PWD), and 4Ps households.'
-                    : 'Verified municipal beneficiary records, program enrollment, and status tracking.'}
+                    : isDswdStaff
+                      ? 'Verified 4Ps beneficiary records, program enrollment, and status tracking.'
+                      : 'Verified municipal beneficiary records, program enrollment, and status tracking.'}
           </p>
         </div>
 

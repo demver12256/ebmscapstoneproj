@@ -1674,15 +1674,30 @@ router.post('/:id/scan-rfid', authorize('admin', 'staff', 'barangay'), async (re
     // Find beneficiary by RFID, QR pass token, or Beneficiary ID code
     const rawInput = RFID_number.trim();
     const parsedQrToken = Beneficiary.parseQrInput ? Beneficiary.parseQrInput(rawInput) : null;
+    const beneficiaryIdentifierWhere = {
+      [Op.or]: [
+        { RFID_number: rawInput },
+        { beneficiary_id_code: rawInput },
+        ...(parsedQrToken ? [{ qr_token: parsedQrToken }] : []),
+        { qr_token: rawInput },
+      ],
+    };
+    const beneficiaryWhere = { [Op.and]: [beneficiaryIdentifierWhere] };
+    if (['staff', 'barangay'].includes(req.user.role)) {
+      beneficiaryWhere[Op.and].push(
+        {
+          [Op.or]: [
+            { category: { [Op.like]: '%4Ps%' } },
+            { category: { [Op.like]: '%Pantawid%' } },
+          ],
+        },
+        { category: { [Op.notLike]: '%Senior%' } },
+        { category: { [Op.notLike]: '%PWD%' } },
+        { category: { [Op.notLike]: '%Disabilit%' } },
+      );
+    }
     const beneficiary = await Beneficiary.findOne({
-      where: {
-        [Op.or]: [
-          { RFID_number: rawInput },
-          { beneficiary_id_code: rawInput },
-          ...(parsedQrToken ? [{ qr_token: parsedQrToken }] : []),
-          { qr_token: rawInput },
-        ],
-      },
+      where: beneficiaryWhere,
       include: [
         { model: Barangay, attributes: ['id', 'barangay_name'] },
         { model: User, attributes: ['id', 'email', 'contact_number'] },

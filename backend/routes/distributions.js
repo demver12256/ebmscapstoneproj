@@ -2480,6 +2480,19 @@ router.post('/verify-beneficiary', authorize('admin', 'staff', 'barangay'), asyn
 
     // Find beneficiary by search method
     let beneficiaryWhere = { status: 'Approved', barangay_id: event.barangay_id };
+    if (['staff', 'barangay'].includes(req.user.role)) {
+      beneficiaryWhere[Op.and] = [
+        {
+          [Op.or]: [
+            { category: { [Op.like]: '%4Ps%' } },
+            { category: { [Op.like]: '%Pantawid%' } },
+          ],
+        },
+        { category: { [Op.notLike]: '%Senior%' } },
+        { category: { [Op.notLike]: '%PWD%' } },
+        { category: { [Op.notLike]: '%Disabilit%' } },
+      ];
+    }
 
     switch (search_type.toLowerCase()) {
       case 'rfid':
