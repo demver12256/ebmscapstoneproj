@@ -243,7 +243,7 @@ export default function AnnouncementManagementPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const isDswdStaff = user?.role === 'staff' || user?.role === 'barangay';
-  const isBarangayStaff = false; // DSWD Staff has municipal coverage, not locked to single barangay
+  const isBarangayStaff = isDswdStaff;
   const isMswdoAdmin = user?.role === 'mswdo_admin';
   const isMswdoStaff = user?.role === 'mswdo_staff';
   const isSeniorOnlyAdmin = user?.role === 'senior_citizen_admin';
@@ -444,7 +444,7 @@ export default function AnnouncementManagementPage() {
     priority: 'Medium',
     status: 'published',
     expiration_date: '',
-    assigned_staff_id: '',
+    assigned_staff_id: isDswdStaff ? String(user?.id || '') : '',
     target_categories: [...activeAllowedCategories],
     target_programs: [],
     target_barangays: [],
@@ -652,7 +652,7 @@ export default function AnnouncementManagementPage() {
       notify_mswdo: false,
       notify_senior: false,
       notify_pwd: false,
-      assigned_staff_id: '',
+      assigned_staff_id: isDswdStaff ? String(user?.id || '') : '',
     });
     setIsModalOpen(true);
   };
@@ -1952,15 +1952,20 @@ export default function AnnouncementManagementPage() {
               {/* ASSIGNED STAFF SECTION */}
               <div className="space-y-1">
                 <label className="block text-xs font-black text-slate-700 uppercase">
-                  Assign Staff to Assist Attendance (Optional)
+                  {isDswdStaff ? 'Assigned Attendance Facilitator' : 'Assign Staff to Assist Attendance (Optional)'}
                 </label>
                 <select
                   value={formData.assigned_staff_id || ''}
                   onChange={(e) => setFormData({ ...formData, assigned_staff_id: e.target.value })}
+                  disabled={isDswdStaff}
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none font-medium"
                 >
-                  <option value="">-- Walang Naka-assign (Pumili ng Staff) --</option>
-                  {staffList
+                  {isDswdStaff ? (
+                    <option value={String(user?.id || '')}>{user?.first_name} {user?.last_name} (Ikaw ang facilitator)</option>
+                  ) : (
+                    <option value="">-- Walang Naka-assign (Pumili ng Staff) --</option>
+                  )}
+                  {!isDswdStaff && staffList
                     .filter((s) => {
                       if (isSeniorAdmin) {
                         return s.role === 'senior_citizen_staff';
@@ -1987,7 +1992,7 @@ export default function AnnouncementManagementPage() {
                       );
                     })}
                 </select>
-                {(() => {
+                {!isDswdStaff && (() => {
                   const filteredCount = staffList.filter((s) => {
                     if (isSeniorAdmin) return s.role === 'senior_citizen_staff';
                     if (isPwdAdmin) return s.role === 'pwd_staff';

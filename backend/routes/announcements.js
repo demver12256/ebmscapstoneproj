@@ -1562,13 +1562,16 @@ router.post('/', authorize('admin', 'staff', 'barangay'), async (req, res, next)
       notify_mswdo: (req.user.role === 'admin' && notify_mswdo !== undefined) ? !!notify_mswdo : false,
       notify_senior: ['admin', 'mswdo_admin'].includes(req.user.role) && !!notify_senior,
       notify_pwd: ['admin', 'mswdo_admin'].includes(req.user.role) && !!notify_pwd,
-      assigned_staff_id: req.body.assigned_staff_id ? Number(req.body.assigned_staff_id) : null,
+      // DSWD field staff own and facilitate announcements they submit for approval.
+      assigned_staff_id: isBarangayStaff
+        ? Number(req.user.id)
+        : (req.body.assigned_staff_id ? Number(req.body.assigned_staff_id) : null),
       created_by_user_id: req.user.id,
       recipient_count: previewMatches.length,
       view_count: 0,
     });
 
-    if (announcement.assigned_staff_id) {
+    if (announcement.assigned_staff_id && Number(announcement.assigned_staff_id) !== Number(req.user.id)) {
       Notification.create({
         user_id: announcement.assigned_staff_id,
         title: `📋 Na-assign Ka para sa Attendance: ${announcement.title}`,
@@ -2449,7 +2452,11 @@ router.put('/:id', authorize('admin', 'staff', 'barangay'), async (req, res, nex
       notify_mswdo: (req.user.role === 'admin' && notify_mswdo !== undefined) ? !!notify_mswdo : announcement.notify_mswdo,
       notify_senior: ['admin', 'mswdo_admin'].includes(req.user.role) && notify_senior !== undefined ? !!notify_senior : announcement.notify_senior,
       notify_pwd: ['admin', 'mswdo_admin'].includes(req.user.role) && notify_pwd !== undefined ? !!notify_pwd : announcement.notify_pwd,
-      assigned_staff_id: req.body.assigned_staff_id !== undefined ? (req.body.assigned_staff_id ? Number(req.body.assigned_staff_id) : null) : announcement.assigned_staff_id,
+      assigned_staff_id: isBarangayStaff
+        ? Number(req.user.id)
+        : (req.body.assigned_staff_id !== undefined
+            ? (req.body.assigned_staff_id ? Number(req.body.assigned_staff_id) : null)
+            : announcement.assigned_staff_id),
     });
 
     if (announcement.status === 'published') {
