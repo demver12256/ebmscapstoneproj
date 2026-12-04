@@ -65,10 +65,13 @@ const getScopedReportAnnouncementIds = async (user, extraWhere = {}) => {
       return creatorIsMswdo || isAuthor || isAssigned || (user.role === 'mswdo_admin' && Boolean(announcement.notify_mswdo));
     }
 
-    // DSWD reports should match the DSWD announcements workspace. Program targets
-    // are stored as program IDs, so filtering JSON text for "4Ps" drops valid rows.
-    if (['admin', 'staff', 'barangay'].includes(user.role)) {
+    // DSWD admin sees all DSWD announcements. DSWD field staff only see events
+    // they created or were explicitly assigned to facilitate.
+    if (user.role === 'admin') {
       return !creatorIsMswdo;
+    }
+    if (['staff', 'barangay'].includes(user.role)) {
+      return !creatorIsMswdo && (isAuthor || isAssigned);
     }
 
     return false;

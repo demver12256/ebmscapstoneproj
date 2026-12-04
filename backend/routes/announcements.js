@@ -37,6 +37,17 @@ function parseTargetBarangayIds(input) {
   return bIds.map(Number).filter(id => !isNaN(id) && id > 0);
 }
 
+function isDswdFieldStaff(user) {
+  return ['staff', 'barangay'].includes(user?.role);
+}
+
+function canDswdStaffAccessAnnouncement(announcement, user) {
+  if (!isDswdFieldStaff(user)) return true;
+  const userId = Number(user.id);
+  return Number(announcement?.created_by_user_id) === userId ||
+    Number(announcement?.assigned_staff_id) === userId;
+}
+
 // Helper function to safely parse target_sitios input into an array of non-empty strings
 function parseTargetSitios(input) {
   if (!input) return [];
@@ -1168,11 +1179,19 @@ router.get('/', async (req, res, next) => {
         [Op.or]: orConditions
       });
     } else if (req.user.role === 'admin' || req.user.role === 'staff' || req.user.role === 'barangay') {
-      // DSWD Admin & Staff: strictly see announcements created by DSWD users (NOT MSWDO)
+      // DSWD Admin sees DSWD announcements; field staff see only their own or assigned events.
       where[Op.and] = where[Op.and] || [];
       where[Op.and].push({
         created_by_user_id: { [Op.notIn]: mswdoUserIds.length ? mswdoUserIds : [-1] },
       });
+      if (isDswdFieldStaff(req.user)) {
+        where[Op.and].push({
+          [Op.or]: [
+            { created_by_user_id: req.user.id },
+            { assigned_staff_id: req.user.id },
+          ],
+        });
+      }
     }
 
     let announcements = await Announcement.findAll({
@@ -1212,7 +1231,7 @@ router.get('/', async (req, res, next) => {
       );
     }
 
-    // DSWD Staff can view all DSWD announcements or filter by query barangay_id
+    // Query barangay filter only narrows results; the DB scope above limits staff to their events.
     if (barangay_id) {
       const bIdNum = Number(barangay_id);
       announcements = announcements.filter((a) =>
@@ -1297,6 +1316,10 @@ router.get('/:id', async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Announcement not found' });
     }
 
+    if (isDswdFieldStaff(req.user) && !canDswdStaffAccessAnnouncement(announcement, req.user)) {
+      return res.status(403).json({ success: false, message: 'Access denied: Hindi naka-assign sa iyo ang announcement na ito.' });
+    }
+
     let visibleBeneficiaryRecipient = null;
     if (req.user.role === 'beneficiary') {
       const beneficiary = await Beneficiary.findOne({ where: { user_id: req.user.id } });
@@ -1360,11 +1383,12 @@ router.get('/:id', async (req, res, next) => {
       }
     }
 
-    // Staff isolation check: Staff can strictly view announcements targeting their assigned barangay
-    if (req.user.role === 'staff' || req.user.role === 'barangay') {
+    // A direct staff assignment grants access to facilitate the event, even if it targets
+    // a barangay outside the staff member's default barangay assignment.
+    if (isDswdFieldStaff(req.user) && Number(announcement.assigned_staff_id) !== Number(req.user.id)) {
       const userBarangayId = req.user.barangay_id ? Number(req.user.barangay_id) : null;
       const targetIds = parseTargetBarangayIds(announcement.target_barangays);
-      if (!userBarangayId || !targetIds.includes(userBarangayId)) {
+      if (!userBarangayId || (targetIds.length > 0 && !targetIds.includes(userBarangayId))) {
         return res.status(403).json({
           success: false,
           message: 'Access denied: Ang aktibidad na ito ay nakalaan para sa ibang barangay.',
@@ -1636,6 +1660,10 @@ router.post('/:id/scan-rfid', authorize('admin', 'staff', 'barangay'), async (re
     });
     if (!announcement) {
       return res.status(404).json({ success: false, message: 'Announcement activity not found' });
+    }
+
+    if (isDswdFieldStaff(req.user) && !canDswdStaffAccessAnnouncement(announcement, req.user)) {
+      return res.status(403).json({ success: false, message: 'Access denied: Hindi naka-assign sa iyo ang announcement na ito.' });
     }
 
     // Check if announcement has ended or is completed
@@ -1936,6 +1964,10 @@ router.get('/:id/attendance-stats', async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Announcement not found' });
     }
 
+    if (isDswdFieldStaff(req.user) && !canDswdStaffAccessAnnouncement(announcement, req.user)) {
+      return res.status(403).json({ success: false, message: 'Access denied: Hindi naka-assign sa iyo ang announcement na ito.' });
+    }
+
     // Security check: MSWDO Admin can access attendance stats for announcements created by MSWDO or where notify_mswdo is true
     if (isMswdoRole(req.user.role) || req.user.role === 'mswdo_admin' || req.user.role === 'mswdo_staff') {
       const isAuthor = announcement.created_by_user_id === req.user.id || announcement.CreatedBy?.id === req.user.id;
@@ -2057,6 +2089,10 @@ router.post('/:id/complete', authorize('admin', 'staff', 'barangay'), async (req
     });
     if (!announcement) {
       return res.status(404).json({ success: false, message: 'Announcement not found' });
+    }
+
+    if (isDswdFieldStaff(req.user) && !canDswdStaffAccessAnnouncement(announcement, req.user)) {
+      return res.status(403).json({ success: false, message: 'Access denied: Hindi naka-assign sa iyo ang announcement na ito.' });
     }
 
     // Update all pending recipients to absent
@@ -2185,6 +2221,10 @@ router.get('/:id/export', authorize('admin', 'staff', 'barangay'), async (req, r
     });
     if (!announcement) {
       return res.status(404).json({ success: false, message: 'Announcement not found' });
+    }
+
+    if (isDswdFieldStaff(req.user) && !canDswdStaffAccessAnnouncement(announcement, req.user)) {
+      return res.status(403).json({ success: false, message: 'Access denied: Hindi naka-assign sa iyo ang announcement na ito.' });
     }
 
     // Security check: MSWDO Admin can export attendance for announcements created by MSWDO or where notify_mswdo is true
