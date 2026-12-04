@@ -3,6 +3,7 @@ import { interventionApi, beneficiaryApi } from '../services/api';
 import { API_ORIGIN } from '../config/api';
 import { usePagination } from '../hooks/usePagination';
 import Pagination from '../components/ui/Pagination';
+import { useAuth } from '../context/AuthContext';
 import {
   FileHeart, CheckCircle, XCircle, Clock, Search, Eye,
   Building2, TrendingUp, X, Check, RefreshCw,
@@ -76,6 +77,8 @@ const COMMON_ASSISTANCE_TYPES = [
 ];
 
 export default function InterventionsManagementPage() {
+  const { user } = useAuth();
+  const isDswdAdminOrStaff = ['admin', 'staff', 'barangay'].includes(user?.role);
   const [activeTab, setActiveTab] = useState('all'); // 'all' | 'pending' | 'verified' | 'rejected'
   const [viewMode, setViewMode] = useState('table'); // 'table' | 'cards'
   const [interventions, setInterventions] = useState([]);
@@ -430,18 +433,20 @@ export default function InterventionsManagementPage() {
         </div>
 
         <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap shrink-0">
-          <button
-            type="button"
-            onClick={() => {
-              resetRecordForm();
-              setShowRecordModal(true);
-            }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition shadow-xs active:scale-95"
-            title="Mag-record ng bagong interbensyon mula sa ibang ahensya"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Record Intervention</span>
-          </button>
+          {!isDswdAdminOrStaff && (
+            <button
+              type="button"
+              onClick={() => {
+                resetRecordForm();
+                setShowRecordModal(true);
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition shadow-xs active:scale-95"
+              title="Mag-record ng bagong interbensyon mula sa ibang ahensya"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Record Intervention</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={loadData}
