@@ -88,6 +88,9 @@ export default function BeneficiaryRfidScannerPage() {
       setDetails(nextDetails);
       setDetailErrors(nextErrors);
     } catch (lookupError) {
+      if (lookupError.response?.status === 404) {
+        setCode('');
+      }
       setError(lookupError.response?.data?.message || lookupError.message || 'Hindi makita ang benepisyaryo.');
       inputRef.current?.focus();
     } finally {
