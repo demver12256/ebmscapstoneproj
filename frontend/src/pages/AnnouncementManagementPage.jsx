@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Megaphone,
@@ -277,16 +277,18 @@ export default function AnnouncementManagementPage() {
   const [showPreviewBeneficiaries, setShowPreviewBeneficiaries] = useState(false);
   const [previewSearchQuery, setPreviewSearchQuery] = useState('');
   const [previewLoading, setPreviewLoading] = useState(false);
+  const previewRequestId = useRef(0);
 
   // Recipient Stats / Audit Modal
   const [selectedAnnouncementStats, setSelectedAnnouncementStats] = useState(null);
 
   const activeAllowedCategories = useMemo(() => {
+    if (isDswdStaff) return ['4Ps Household Beneficiaries'];
     if (isSeniorAdmin) return ['Senior Citizens (Social Pension)'];
     if (isPwdAdmin) return ['Persons with Disabilities (PWD)'];
     if (isMswdoAdmin || isMswdoStaff) return ['Senior Citizens (Social Pension)', 'Persons with Disabilities (PWD)'];
     return TARGET_CATEGORIES;
-  }, [isSeniorAdmin, isPwdAdmin, isMswdoAdmin, isMswdoStaff]);
+  }, [isDswdStaff, isSeniorAdmin, isPwdAdmin, isMswdoAdmin, isMswdoStaff]);
 
   // Custom Meeting Presets created by Admin
   const [customPresets, setCustomPresets] = useState(() => {
@@ -312,11 +314,26 @@ export default function AnnouncementManagementPage() {
   }, [customPresets]);
 
   const availablePresets = useMemo(() => {
+    if (isDswdStaff) return combinedPresets.filter((p) => {
+      const targets = Array.isArray(p.target_categories) ? p.target_categories : [];
+      const has4PsScope = targets.length > 0
+        ? targets.every((category) => /4ps|pantawid/i.test(String(category)))
+        : p.program === '4Ps' || /4ps|pantawid/i.test(String(p.sector || ''));
+      return has4PsScope;
+    });
     if (isSeniorAdmin) return combinedPresets.filter((p) => p.program === 'Senior' || (p.sector && p.sector.includes('Senior')));
     if (isPwdAdmin) return combinedPresets.filter((p) => p.program === 'PWD' || (p.sector && (p.sector.includes('PWD') || p.sector.includes('Disabilit'))));
     if (isMswdoAdmin || isMswdoStaff) return combinedPresets.filter((p) => p.program !== '4Ps');
     return combinedPresets;
-  }, [combinedPresets, isSeniorAdmin, isPwdAdmin, isMswdoAdmin, isMswdoStaff]);
+  }, [combinedPresets, isDswdStaff, isSeniorAdmin, isPwdAdmin, isMswdoAdmin, isMswdoStaff]);
+  const availableCustomPresets = isDswdStaff
+    ? customPresets.filter((p) => {
+      const targets = Array.isArray(p.target_categories) ? p.target_categories : [];
+      return targets.length > 0
+        ? targets.every((category) => /4ps|pantawid/i.test(String(category)))
+        : p.program === '4Ps' || /4ps|pantawid/i.test(String(p.sector || ''));
+    })
+    : customPresets;
 
   // State for creating a new meeting name
   const [isNewMeetingModalOpen, setIsNewMeetingModalOpen] = useState(false);
@@ -531,6 +548,7 @@ export default function AnnouncementManagementPage() {
 
   // Live preview counter when target selections change
   const updateTargetPreview = useCallback(async (categories, bIds, sitios) => {
+    const requestId = ++previewRequestId.current;
     const activeCats = categories || [];
     const activeBgrais = bIds || [];
     const activeSitios = sitios || [];
@@ -539,11 +557,13 @@ export default function AnnouncementManagementPage() {
       setPreviewCount(0);
       setPreviewBeneficiaries([]);
       setAvailableSitios([]);
+      setPreviewLoading(false);
       return;
     }
     if (activeCats.length === 0) {
       setPreviewCount(0);
       setPreviewBeneficiaries([]);
+      setPreviewLoading(false);
       return;
     }
     setPreviewLoading(true);
@@ -553,17 +573,26 @@ export default function AnnouncementManagementPage() {
         target_barangays: JSON.stringify(activeBgrais),
         target_sitios: JSON.stringify(activeSitios),
       });
-      setPreviewCount(res.data?.count || 0);
-      setPreviewBeneficiaries(Array.isArray(res.data?.beneficiaries) ? res.data.beneficiaries : []);
+      if (requestId !== previewRequestId.current) return;
+      const beneficiaries = Array.isArray(res.data?.beneficiaries) ? res.data.beneficiaries : [];
+      const visibleBeneficiaries = isDswdStaff
+        ? beneficiaries.filter((beneficiary) => /4ps|pantawid/i.test(String(beneficiary.category || '')))
+        : beneficiaries;
+      setPreviewCount(isDswdStaff ? visibleBeneficiaries.length : (res.data?.count || 0));
+      setPreviewBeneficiaries(visibleBeneficiaries);
       if (Array.isArray(res.data?.available_sitios)) {
         setAvailableSitios(res.data.available_sitios);
       }
     } catch (err) {
-      console.error('Failed to update target preview count:', err);
+      if (requestId === previewRequestId.current) {
+        setPreviewCount(0);
+        setPreviewBeneficiaries([]);
+        console.error('Failed to update target preview count:', err);
+      }
     } finally {
-      setPreviewLoading(false);
+      if (requestId === previewRequestId.current) setPreviewLoading(false);
     }
-  }, []);
+  }, [isDswdStaff]);
 
   useEffect(() => {
     if (isModalOpen) {
@@ -1800,9 +1829,9 @@ export default function AnnouncementManagementPage() {
                   </option>
 
                   {/* Custom Admin Meetings */}
-                  {customPresets.length > 0 && (
+                  {availableCustomPresets.length > 0 && (
                     <optgroup label="⭐ Aking Mga Pasadyang Meeting (Custom Templates)">
-                      {customPresets.map((p) => (
+                      {availableCustomPresets.map((p) => (
                         <option key={p.id} value={p.id}>
                           ⭐ {p.title}
                         </option>

@@ -41,6 +41,10 @@ function isDswdFieldStaff(user) {
   return ['staff', 'barangay'].includes(user?.role);
 }
 
+function isFourPsBeneficiary(beneficiary) {
+  return /4ps|pantawid/i.test(String(beneficiary?.category || ''));
+}
+
 function canDswdStaffAccessAnnouncement(announcement, user) {
   if (!isDswdFieldStaff(user)) return true;
   return Number(announcement?.assigned_staff_id) === Number(user.id);
@@ -255,6 +259,7 @@ async function getMatchingBeneficiaries(targetCategoriesOrPrograms, barangayIdsI
     const norm = String(cat).toLowerCase();
     if (norm.includes('4ps')) {
       categoryConditions.push({ category: { [Op.like]: '%4Ps%' } });
+      categoryConditions.push({ category: { [Op.like]: '%Pantawid%' } });
     } else if (norm.includes('senior')) {
       categoryConditions.push({ category: { [Op.like]: '%Senior%' } });
     } else if (norm.includes('pwd') || norm.includes('disabil')) {
@@ -689,12 +694,20 @@ router.get('/preview-count', authorize('admin', 'staff', 'barangay'), async (req
   try {
     const { target_programs, target_categories, target_barangays, target_sitios } = req.query;
     let catsInput = target_categories || target_programs;
+    let barangaysInput = target_barangays;
+    if (isDswdFieldStaff(req.user)) {
+      if (!req.user.barangay_id) {
+        return res.status(403).json({ success: false, message: 'Walang naka-assign na Barangay sa iyong staff account.' });
+      }
+      catsInput = ['4Ps Household Beneficiaries'];
+      barangaysInput = [Number(req.user.barangay_id)];
+    }
     if (isSeniorRole(req.user.role)) {
       catsInput = ['Senior Citizens (Social Pension)'];
     } else if (isPwdRole(req.user.role)) {
       catsInput = ['Persons with Disabilities (PWD)'];
     }
-    const allBarangayMatches = await getMatchingBeneficiaries(catsInput, target_barangays, []);
+    const allBarangayMatches = await getMatchingBeneficiaries(catsInput, barangaysInput, []);
 
     const sitioMap = new Map();
     allBarangayMatches.forEach((b) => {
@@ -707,10 +720,17 @@ router.get('/preview-count', authorize('admin', 'staff', 'barangay'), async (req
       sitioMap.get(key).count += 1;
     });
 
-    const bIds = parseTargetBarangayIds(target_barangays);
+    const bIds = parseTargetBarangayIds(barangaysInput);
     if (bIds.length > 0) {
+      const allBrgyWhere = { status: 'Approved', barangay_id: { [Op.in]: bIds } };
+      if (isDswdFieldStaff(req.user)) {
+        allBrgyWhere[Op.or] = [
+          { category: { [Op.like]: '%4Ps%' } },
+          { category: { [Op.like]: '%Pantawid%' } },
+        ];
+      }
       const allBrgyApproved = await Beneficiary.findAll({
-        where: { status: 'Approved', barangay_id: { [Op.in]: bIds } },
+        where: allBrgyWhere,
         attributes: ['sitio'],
         raw: true,
       });
@@ -725,7 +745,10 @@ router.get('/preview-count', authorize('admin', 'staff', 'barangay'), async (req
     }
 
     const availableSitios = Array.from(sitioMap.values()).sort((a, b) => a.sitio.localeCompare(b.sitio));
-    const matches = allBarangayMatches.filter((b) => beneficiaryMatchesSitios(b, target_sitios));
+    const scopedBarangayMatches = isDswdFieldStaff(req.user)
+      ? allBarangayMatches.filter(isFourPsBeneficiary)
+      : allBarangayMatches;
+    const matches = scopedBarangayMatches.filter((b) => beneficiaryMatchesSitios(b, target_sitios));
 
     const previewBeneficiaries = matches.map((b) => ({
       id: b.id,
@@ -1431,6 +1454,14 @@ router.get('/:id', async (req, res, next) => {
       }
     }
 
+    // Never expose senior/PWD recipient records to DSWD field staff, including
+    // older announcements that may have been created before category scoping.
+    if (isDswdFieldStaff(req.user)) {
+      plain.Recipients = (plain.Recipients || []).filter((recipient) =>
+        isFourPsBeneficiary(recipient.Beneficiary)
+      );
+    }
+
     const recipients = (plain.Recipients || []).map((recipient) => {
       const sms = latestSmsByBeneficiary.get(Number(recipient.beneficiary_id));
       const absenceSmsRecord = latestAbsenceSmsByBeneficiary.get(Number(recipient.beneficiary_id));
@@ -1450,7 +1481,9 @@ router.get('/:id', async (req, res, next) => {
       };
     });
     plain.Recipients = recipients;
-    const totalExpectedRecipients = announcement.recipient_count || recipients.length;
+    const totalExpectedRecipients = isDswdFieldStaff(req.user)
+      ? recipients.length
+      : (announcement.recipient_count || recipients.length);
     plain.recipient_count = totalExpectedRecipients;
     plain.present_count = recipients.filter((r) => r.attendance_status === 'Present').length;
     plain.absent_count = recipients.filter((r) => r.attendance_status === 'Absent').length;
@@ -1513,6 +1546,8 @@ router.post('/', authorize('admin', 'staff', 'barangay'), async (req, res, next)
       targetCatsOrProgs = ['Senior Citizens (Social Pension)'];
     } else if (isPwdRole(req.user.role)) {
       targetCatsOrProgs = ['Persons with Disabilities (PWD)'];
+    } else if (isDswdFieldStaff(req.user)) {
+      targetCatsOrProgs = ['4Ps Household Beneficiaries'];
     }
     if (!Array.isArray(targetCatsOrProgs) || targetCatsOrProgs.length === 0) {
       return res.status(400).json({ success: false, message: 'At least one target category must be selected' });
@@ -1982,7 +2017,7 @@ router.get('/:id/attendance-stats', async (req, res, next) => {
       }
     }
 
-    const rawRecipients = await AnnouncementRecipient.findAll({
+    let rawRecipients = await AnnouncementRecipient.findAll({
       where: { announcement_id: announcement.id },
       include: [
         {
@@ -1999,6 +2034,10 @@ router.get('/:id/attendance-stats', async (req, res, next) => {
       ],
       order: [['scanned_at', 'DESC'], ['id', 'ASC']],
     });
+
+    if (isDswdFieldStaff(req.user)) {
+      rawRecipients = rawRecipients.filter((recipient) => isFourPsBeneficiary(recipient.Beneficiary));
+    }
 
     // Deduplicate recipients per beneficiary_id (prefer 'Present' record if duplicates exist)
     const seenBeneficiaries = new Map();
@@ -2093,13 +2132,30 @@ router.post('/:id/complete', authorize('admin', 'staff', 'barangay'), async (req
       return res.status(403).json({ success: false, message: 'Access denied: Hindi naka-assign sa iyo ang announcement na ito.' });
     }
 
-    // Update all pending recipients to absent
+    let staffRecipientIds = null;
+    if (isDswdFieldStaff(req.user)) {
+      const assignedRecipients = await AnnouncementRecipient.findAll({
+        where: { announcement_id: announcement.id },
+        attributes: ['id'],
+        include: [{ model: Beneficiary, as: 'Beneficiary', attributes: ['category'] }],
+      });
+      staffRecipientIds = assignedRecipients
+        .filter((recipient) => isFourPsBeneficiary(recipient.Beneficiary))
+        .map((recipient) => recipient.id);
+      if (staffRecipientIds.length === 0) {
+        return res.status(403).json({ success: false, message: 'Walang 4Ps beneficiaries na naka-assign sa announcement na ito.' });
+      }
+    }
+
+    // Update only authorized recipients for DSWD field staff.
+    const recipientScope = staffRecipientIds ? { id: { [Op.in]: staffRecipientIds } } : {};
     const absentCount = await AnnouncementRecipient.update(
       { attendance_status: 'Absent' },
       { 
         where: { 
           announcement_id: announcement.id,
-          attendance_status: 'Pending'
+          attendance_status: 'Pending',
+          ...recipientScope,
         } 
       }
     );
@@ -2108,7 +2164,8 @@ router.post('/:id/complete', authorize('admin', 'staff', 'barangay'), async (req
     const absentRecipients = await AnnouncementRecipient.findAll({
       where: { 
         announcement_id: announcement.id,
-        attendance_status: 'Absent'
+        attendance_status: 'Absent',
+        ...recipientScope,
       },
       include: [
         {
@@ -2241,7 +2298,7 @@ router.get('/:id/export', authorize('admin', 'staff', 'barangay'), async (req, r
       }
     }
 
-    const recipients = await AnnouncementRecipient.findAll({
+    let recipients = await AnnouncementRecipient.findAll({
       where: { announcement_id: announcement.id },
       include: [
         {
@@ -2260,6 +2317,10 @@ router.get('/:id/export', authorize('admin', 'staff', 'barangay'), async (req, r
       ],
       order: [['attendance_status', 'ASC'], ['scanned_at', 'ASC']],
     });
+
+    if (isDswdFieldStaff(req.user)) {
+      recipients = recipients.filter((recipient) => isFourPsBeneficiary(recipient.Beneficiary));
+    }
 
     const announcementSms = await SMSNotification.findAll({
       where: { announcement_id: announcement.id, notification_type: 'announcement' },
@@ -2398,6 +2459,8 @@ router.put('/:id', authorize('admin', 'staff', 'barangay'), async (req, res, nex
       targetCatsOrProgs = ['Senior Citizens (Social Pension)'];
     } else if (isPwdRole(req.user.role)) {
       targetCatsOrProgs = ['Persons with Disabilities (PWD)'];
+    } else if (isDswdFieldStaff(req.user)) {
+      targetCatsOrProgs = ['4Ps Household Beneficiaries'];
     }
 
     if (req.user.role === 'mswdo_admin') {
