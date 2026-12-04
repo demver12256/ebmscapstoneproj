@@ -71,7 +71,9 @@ export default function NotificationsPage() {
     try {
       const res = await announcementApi.list();
       let list = res.data?.data || [];
-      if (user?.role === 'mswdo_admin') {
+      if (['staff', 'barangay'].includes(user?.role)) {
+        list = list.filter((a) => Number(a.assigned_staff_id) === Number(user?.id));
+      } else if (user?.role === 'mswdo_admin') {
         list = list.filter((a) => a.created_by_user_id === user.id || ['mswdo_admin', 'mswdo_staff'].includes(a.CreatedBy?.role) || Boolean(a.notify_mswdo));
       } else if (user?.role === 'mswdo_staff') {
         list = list.filter((a) => a.created_by_user_id === user.id || a.assigned_staff_id === user.id || ['mswdo_admin', 'mswdo_staff'].includes(a.CreatedBy?.role));

@@ -495,7 +495,10 @@ export default function AnnouncementManagementPage() {
 
       const res = await announcementApi.list(params);
       let list = res.data?.data || [];
-      if (['mswdo_admin', 'senior_citizen_admin', 'pwd_admin', 'mswdo_staff', 'senior_citizen_staff', 'pwd_staff'].includes(user?.role)) {
+      if (isDswdStaff) {
+        // DSWD field staff only receive announcements assigned to their own account.
+        list = list.filter((a) => Number(a.assigned_staff_id) === Number(user?.id));
+      } else if (['mswdo_admin', 'senior_citizen_admin', 'pwd_admin', 'mswdo_staff', 'senior_citizen_staff', 'pwd_staff'].includes(user?.role)) {
         if (isSeniorAdmin) {
           list = list.filter((a) => isSeniorAnnouncementVisibleToUser(a, user));
         } else if (isPwdAdmin) {
@@ -516,7 +519,7 @@ export default function AnnouncementManagementPage() {
     } finally {
       setLoading(false);
     }
-  }, [filterProgram, filterBarangay, filterPriority, filterStatus, searchQuery, user, isSeniorAdmin, isPwdAdmin, isSeniorOnlyAdmin, isPwdOnlyAdmin, isMswdoAdmin]);
+  }, [filterProgram, filterBarangay, filterPriority, filterStatus, searchQuery, user, isDswdStaff, isSeniorAdmin, isPwdAdmin, isSeniorOnlyAdmin, isPwdOnlyAdmin, isMswdoAdmin]);
 
   useEffect(() => {
     fetchMetadata();
